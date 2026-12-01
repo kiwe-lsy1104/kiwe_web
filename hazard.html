@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <script src="js/error_translator.js"></script>
+    <meta charset="UTF-8">
+    <base href="./">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://unpkg.com https://*.lucide.dev https://esm.sh https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:* https://*.esm.sh; img-src 'self' data: https:; font-src 'self' https: data:;">
+    <title>유해인자 설정 - KiWE 측정 관리</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        }
+    </script>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+
+        .glass-header {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .card-custom {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 1px solid #f1f5f9;
+        }
+
+        .input-standard {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .input-standard:focus {
+            border-color: #7c3aed;
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+            background-color: white;
+        }
+
+        .btn-primary {
+            background-color: #7c3aed;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary:hover {
+            background-color: #6d28d9;
+        }
+    </style>
+    <script>
+        function showError(title, msg) {
+            const root = document.getElementById('root');
+            if (root) {
+                root.innerHTML = `<div style="padding: 40px; text-align: center; font-family: sans-serif; background: #fff1f2; border: 2px solid #fda4af; margin: 20px; border-radius: 12px;">
+                    <div style="color: #e11d48; font-size: 24px; font-weight: bold; margin-bottom: 10px;">${title}</div>
+                    <div style="color: #4b5563; margin-top: 10px; font-family: monospace; white-space: pre-wrap; font-size: 14px;">${msg}</div>
+                    <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 20px; background: #4f46e5; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">새로고침</button>
+                </div>`;
+            }
+        }
+
+        window.onerror = function (msg, url, line) {
+            console.error("Global Error:", msg, url, line);
+            showError("시스템 로드 오류", `Error: ${msg}\nUrl: ${url}\nLine: ${line}`);
+            return false;
+        };
+
+        window.addEventListener('unhandledrejection', function (event) {
+            console.error("Unhandled Rejection:", event.reason);
+            showError("비동기 처리 오류", event.reason?.message || event.reason || "알 수 없는 오류");
+        });
+    </script>
+</head>
+
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div id="root">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 15px; font-family: sans-serif;">
+            <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #7c3aed; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+            <div style="font-weight: bold; color: #475569;">시스템 로딩 중...</div>
+            <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
+        </div>
+    </div>
+
+    <script type="module">
+        import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import ReactDOM from 'https://esm.sh/react-dom@18.2.0';
+        import { Home, FlaskConical, User } from 'https://esm.sh/lucide-react@0.263.1';
+        import { checkAuth } from './js/config.js';
+        import HazardManagement from './js/hazard_management.js';
+
+        const e = React.createElement;
+
+        function HazardPage() {
+            const [user, setUser] = useState(null);
+
+            useEffect(() => {
+                const session = checkAuth();
+                if (session) setUser(session);
+            }, []);
+
+            if (!user) return null;
+
+            return e('div', { className: "flex flex-col min-h-screen" },
+                e('header', { className: "glass-header h-16 flex items-center justify-between px-8 sticky top-0 z-40" },
+                    e('div', { className: "flex items-center gap-6" },
+                        e('a', { href: "main.html", className: "p-2 hover:bg-slate-100 rounded-lg text-slate-500 transition-colors flex items-center gap-2", title: "홈으로 이동" },
+                            e(Home, { size: 20 }),
+                            e('span', { className: "text-xs font-bold" }, "HOME")
+                        ),
+                        e('div', { className: "h-6 w-px bg-slate-200" }),
+                        e('h1', { className: "text-xl font-extrabold text-purple-700 tracking-tight flex items-center gap-2" },
+                            e(FlaskConical, { size: 22 }),
+                            "유해인자 설정"
+                        )
+                    ),
+                    e('div', { className: "flex items-center gap-2 bg-indigo-50 px-4 py-2 rounded-full text-xs font-black text-indigo-600 border border-indigo-100 shadow-sm" },
+                        e(User, { size: 14 }),
+                        `${user.user_name} 님`
+                    )
+                ),
+                e('main', { className: "flex-1 p-6" },
+                    e(HazardManagement)
+                )
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(e(HazardPage));
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,732 @@
+﻿<?xml version="1.0"  encoding="UTF-8" ?>
+<DeclarationOfRelease>
+	<NODE_SECTION>
+		<CHILD_NODE1 ID="HW_WREM33">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<WEM_HT_SEQ>0</WEM_HT_SEQ>
+			<HOS_CODE>21121001</HOS_CODE>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<BIZ_NM>광진금속공업㈜</BIZ_NM>
+			<BIZ_MNG_LABOFFICE>5140</BIZ_MNG_LABOFFICE>
+			<BIZ_MNG_AGENT>23</BIZ_MNG_AGENT>
+			<BIZ_RPRSNTV>서병일</BIZ_RPRSNTV>
+			<BIZ_ZIP>15091</BIZ_ZIP>
+			<BIZ_ADRES_1>경기도 시흥시 군자천로131번길 42</BIZ_ADRES_1>
+			<BIZ_ADRES_2>시화공단 2라 206-2호</BIZ_ADRES_2>
+			<BIZ_TELNO>031-499-1271</BIZ_TELNO>
+			<BIZ_INDUTY>30320</BIZ_INDUTY>
+			<BIZCND></BIZCND>
+			<BIZ_LABRR_CO>12</BIZ_LABRR_CO>
+			<BIZ_FXNUM>031-499-1275</BIZ_FXNUM>
+			<BIZ_CHARGER_OFCPS></BIZ_CHARGER_OFCPS>
+			<BIZ_CHARGER_NM></BIZ_CHARGER_NM>
+			<BIZ_MAIN_PRODUCT>볼트</BIZ_MAIN_PRODUCT>
+			<APPN_LIMIT>260</APPN_LIMIT>
+			<TOT_CUML_CNT>42</TOT_CUML_CNT>
+			<OVER_CUML_CNT>39</OVER_CUML_CNT>
+			<WEM_DATE_FROM>20261103</WEM_DATE_FROM>
+			<WEM_DATE_TO>20261103</WEM_DATE_TO>
+			<WEM_DATE_PD>01</WEM_DATE_PD>
+			<WEM_TIME_FROM>0859</WEM_TIME_FROM>
+			<WEM_TIME_TO>1610</WEM_TIME_TO>
+			<WEM_TIME_PD_HOUR>7</WEM_TIME_PD_HOUR>
+			<WEM_TIME_PD_MIN>11</WEM_TIME_PD_MIN>
+			<WEM_LUNCH_FROM>1200</WEM_LUNCH_FROM>
+			<WEM_LUNCH_TO>1300</WEM_LUNCH_TO>
+			<WEM_LUNCH_TIME>60</WEM_LUNCH_TIME>
+			<WEM_PREV_DATE_FROM>20260320</WEM_PREV_DATE_FROM>
+			<WEM_PREV_DATE_TO>20260320</WEM_PREV_DATE_TO>
+			<WEM_TP_FROM>7</WEM_TP_FROM>
+			<WEM_TP_TO>17</WEM_TP_TO>
+			<WEM_HD_FROM>61</WEM_HD_FROM>
+			<WEM_HD_TO>74</WEM_HD_TO>
+			<CYCLE_PROCS_NEW_CHANGE_YN>0</CYCLE_PROCS_NEW_CHANGE_YN>
+			<CYCLE_PROCS_NEW_CHANGE_DATE></CYCLE_PROCS_NEW_CHANGE_DATE>
+			<CYCLE_PROCS_WEM_RESULT>0</CYCLE_PROCS_WEM_RESULT>
+			<CYCLE_CRNGN_RDMTR_OVER_YN>0</CYCLE_CRNGN_RDMTR_OVER_YN>
+			<CYCLE_CHMCLS_RDMTR_OVER_YN>0</CYCLE_CHMCLS_RDMTR_OVER_YN>
+			<CYCLE_FUTR_WEM_CYCLE>1</CYCLE_FUTR_WEM_CYCLE>
+			<CYCLE_FUTR_WEM_PLAN_DATE>20270502</CYCLE_FUTR_WEM_PLAN_DATE>
+			<SUPPORT>1</SUPPORT>
+			<OUTSRC_AT>0</OUTSRC_AT>
+			<WEMCT_BPLC_SCALE_CD>11</WEMCT_BPLC_SCALE_CD>
+			<WEMCT_UNTPC>390490</WEMCT_UNTPC>
+			<WEMCT_TOT_AMT>390490</WEMCT_TOT_AMT>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM03">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<DISTRB_ACCDT>[ 공 정 ]
+ 원자재입고 → 헷딩,로링 → 선별검사 → 포장 → 출하
+ * 공무(용접)
+ * 세척
+
+ [ 사용하는 화학물질 측정인자 함유량 ]
+ CR-13 : 이산화티타늄 10~15%, 장석 5~10%, 망간 1~5%, 운모 1~5%, 산화철 Rem 함유(피복아크용접봉)
+
+ [ 근무형태 및 휴게시간 ]
+▷ 근무시간은 8:00~18:00(10시간)이고, 중식 시간은 12:00~13:00(60분)으로 실 근무시간은 9시간으로
+   확인되었음.
+▷ 점심시간은 통상적으로 12:00~13:00에 이루어지고 있으나 현장 특성상 실제 식사시간은 다소
+   차이가 있을 수 있으며, 본 작업환경측정에서 측정된 소음노출량계의 점심시간 적용은 통상적인
+   점심시간 외 작업자의 실질적인 식사시간을 적용함.
+
+ [ 예비조사 특이사항 ]
+▷ 취급하는 윤활유 중 Top Spin VG 46(여름용)와 Top Spin VG 32(겨울용)는 계절에 따라 다르게
+   사용하고 있음.
+▷ 공무(용접)작업은 별도의 공작실에서 밀링, 선반 등의 작업과 함께 필요에 따라 1명이 작업자가
+   일주일에 2~3회, 1회 작업 시 10~30분 이내 작업을 비정기적으로 진행하고 있으므로
+   산업안전보건법 시행규칙 제186조(작업환경측정 대상 사업장 등) 제1항 제2호 「산업안전보건
+   기준에 관한 규칙 제420조 제8호에 따른 임시작업을 하는 작업장」은 작업환경측정을 하지
+   아니할 수 있음에 의거해 작업환경측정에서 제외함.
+ ⇒ 임시작업 이라 함은 일시적으로 행하는 작업 중 월 24시간 미만인 작업을 말한다.
+ 다만, 월 10시간 이상 24시간 미만인 작업이 매월 행하여지는 작업은 제외한다.
+▷ 산업안전보건법 시행규칙 제190조의 2(작업환경측정 주기 및 횟수)에 의거 최근 1년간 작업공정
+   에서 공정 설비의 변경, 작업방법의 변경, 설비의 이전, 사용 화학물질의 변경 등으로 작업환경
+   측정 결과에 영향을 주는 변화가 없는 경우로서 아래의 어느 하나에 해당하는 경우에는 해당
+   유해인자에 대한 작업환경측정을 연(年) 1회 이상 할 수 있다.
+   다만, 고용노동부장관이 정하여 고시하는 물질을 취급하는 작업공정은 그렇지 않다.
+  (1) 작업공정 내 소음의 측정결과가 최근 2회 연속 85dB 미만인 경우
+  (2) 작업공정 내 소음외의 모든 인자의 작업환경측정결과가 최근 2회 연속 노출기준 미만인 경우
+  ※ 상기 조항에 의거 헷딩/로링 공정의 소음 외 유해인자에 대한 작업환경측정 주기는 1년에 1회임. 
+
+
+ [ 참고사항 ]
+▷ 산업안전보건법 시행규칙 제190조 제1항에 의거 작업장 또는 작업공정이 신규로 가동되거나
+   변경 등으로 제186조에 따른 작업환경측정 대상 작업장이 된 경우에는 그 날로부터 30일 이내에
+   작업환경측정을 실시하셔야 되므로 신규 공정 또는 변경 등이 있을 경우 즉시 본 평가원으로
+   연락바람.</DISTRB_ACCDT>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM04">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<OCCRRNC_SEQ>1</OCCRRNC_SEQ>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<HRMFLNSFCTR_RISK_FACTR>소음, 금속가공유</HRMFLNSFCTR_RISK_FACTR>
+			<OCCRRNC_ACCDT>헷딩, 로링기 기기가동에 따른 설비가동음과 제품마찰음이 발생하고, 윤활유 및 방청유 사용에 의한 금속가공유가 미스트 형태로 발생함.</OCCRRNC_ACCDT>
+			<PROCS_CD></PROCS_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WRME08">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<HOS_CODE>21121001</HOS_CODE>
+			<TCNXPRT_SEQ>1</TCNXPRT_SEQ>
+			<KISA_SEQ>1</KISA_SEQ>
+			<TCNXPRT_CLFC_CD>1</TCNXPRT_CLFC_CD>
+			<TCNXPRT_IHIDNUM>0000000000001</TCNXPRT_IHIDNUM>
+			<TCNXPRT_NM>이승용</TCNXPRT_NM>
+			<CSLLM_NM>산업위생관리기술사</CSLLM_NM>
+			<CSLLM_NO>20122010505P</CSLLM_NO>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM12">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_PLAN_SEQ>1</WEM_PLAN_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD>31001</CHMCLS_CD>
+			<CHMCLS_NM>소음</CHMCLS_NM>
+			<OCCRRNC_CYCLE_NM>연속</OCCRRNC_CYCLE_NM>
+			<OCCRRNC_CYCLE_CD>1</OCCRRNC_CYCLE_CD>
+			<LABRR_CO>6</LABRR_CO>
+			<OPERT_TIME>540</OPERT_TIME>
+			<OPERT_EXPSR_TIME>9</OPERT_EXPSR_TIME>
+			<OPERT_TIME_UNIT></OPERT_TIME_UNIT>
+			<WEM_MTH_CD>1</WEM_MTH_CD>
+			<WEM_SCOPE_CD></WEM_SCOPE_CD>
+			<EXPECT_CO>2</EXPECT_CO>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM12">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_PLAN_SEQ>2</WEM_PLAN_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD>25001</CHMCLS_CD>
+			<CHMCLS_NM>금속가공유</CHMCLS_NM>
+			<OCCRRNC_CYCLE_NM>횟수조정</OCCRRNC_CYCLE_NM>
+			<OCCRRNC_CYCLE_CD>2</OCCRRNC_CYCLE_CD>
+			<LABRR_CO>6</LABRR_CO>
+			<OPERT_TIME>540</OPERT_TIME>
+			<OPERT_EXPSR_TIME>9</OPERT_EXPSR_TIME>
+			<OPERT_TIME_UNIT></OPERT_TIME_UNIT>
+			<WEM_MTH_CD>1</WEM_MTH_CD>
+			<WEM_SCOPE_CD></WEM_SCOPE_CD>
+			<EXPECT_CO>0</EXPECT_CO>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM15">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_RESULT_SEQ>1</WEM_RESULT_SEQ>
+			<DEPT_NM>헷딩/로링</DEPT_NM>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<UNIT_WRKRUM_NM>헷딩/로링</UNIT_WRKRUM_NM>
+			<NOISE_GROUP_CD>0</NOISE_GROUP_CD>
+			<NOISE_GROUP_SEQ>0</NOISE_GROUP_SEQ>
+			<LABRR_CD>6</LABRR_CD>
+			<OPERT_CN>기기가동</OPERT_CN>
+			<LABOR_CND>1조1교대</LABOR_CND>
+			<LABOR_TIME>9</LABOR_TIME>
+			<NOISE_EXPSR_TIME>540</NOISE_EXPSR_TIME>
+			<NOISE_EXPSR_CYCLE>1</NOISE_EXPSR_CYCLE>
+			<WEM_LC>*1</WEM_LC>
+			<LABRR_NM>김준성</LABRR_NM>
+			<WEM_TIME_FROM>0859</WEM_TIME_FROM>
+			<WEM_TIME_TO>1609</WEM_TIME_TO>
+			<WEM_CO>1</WEM_CO>
+			<WEM_VALUE_NOW_ETC>0</WEM_VALUE_NOW_ETC>
+			<WEM_VALUE_NOW>88.6</WEM_VALUE_NOW>
+			<WEM_VALUE_PREV_ETC>0</WEM_VALUE_PREV_ETC>
+			<WEM_VALUE_PREV>88.9</WEM_VALUE_PREV>
+			<WEM_VALUE_AVRG_ETC>0</WEM_VALUE_AVRG_ETC>
+			<WEM_VALUE_AVRG>88.6</WEM_VALUE_AVRG>
+			<EXPSR_STDR_VALUE>89.1504</EXPSR_STDR_VALUE>
+			<EXPSR_STDR_SE></EXPSR_STDR_SE>
+			<EXPSR_STDR_UNIT></EXPSR_STDR_UNIT>
+			<WEN_EVL_RESULT>1</WEN_EVL_RESULT>
+			<WEM_MTH>21</WEM_MTH>
+			<JSSFC_CD></JSSFC_CD>
+			<JSSFC_NM></JSSFC_NM>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM15">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_RESULT_SEQ>2</WEM_RESULT_SEQ>
+			<DEPT_NM>헷딩/로링</DEPT_NM>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<UNIT_WRKRUM_NM>헷딩/로링</UNIT_WRKRUM_NM>
+			<NOISE_GROUP_CD>0</NOISE_GROUP_CD>
+			<NOISE_GROUP_SEQ>0</NOISE_GROUP_SEQ>
+			<LABRR_CD>6</LABRR_CD>
+			<OPERT_CN>기기가동</OPERT_CN>
+			<LABOR_CND>1조1교대</LABOR_CND>
+			<LABOR_TIME>9</LABOR_TIME>
+			<NOISE_EXPSR_TIME>540</NOISE_EXPSR_TIME>
+			<NOISE_EXPSR_CYCLE>1</NOISE_EXPSR_CYCLE>
+			<WEM_LC>*2</WEM_LC>
+			<LABRR_NM>윤성균</LABRR_NM>
+			<WEM_TIME_FROM>0900</WEM_TIME_FROM>
+			<WEM_TIME_TO>1610</WEM_TIME_TO>
+			<WEM_CO>1</WEM_CO>
+			<WEM_VALUE_NOW_ETC>0</WEM_VALUE_NOW_ETC>
+			<WEM_VALUE_NOW>90.9</WEM_VALUE_NOW>
+			<WEM_VALUE_PREV_ETC>0</WEM_VALUE_PREV_ETC>
+			<WEM_VALUE_PREV>89.4</WEM_VALUE_PREV>
+			<WEM_VALUE_AVRG_ETC>0</WEM_VALUE_AVRG_ETC>
+			<WEM_VALUE_AVRG>90.9</WEM_VALUE_AVRG>
+			<EXPSR_STDR_VALUE>89.1504</EXPSR_STDR_VALUE>
+			<EXPSR_STDR_SE></EXPSR_STDR_SE>
+			<EXPSR_STDR_UNIT></EXPSR_STDR_UNIT>
+			<WEN_EVL_RESULT>3</WEN_EVL_RESULT>
+			<WEM_MTH>21</WEM_MTH>
+			<JSSFC_CD></JSSFC_CD>
+			<JSSFC_NM></JSSFC_NM>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM16">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_RESULT_SEQ>1</WEM_RESULT_SEQ>
+			<DEPT_NM>헷딩/로링</DEPT_NM>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<UNIT_WRKRUM_NM>헷딩/로링</UNIT_WRKRUM_NM>
+			<CHMCLS_CD>25001</CHMCLS_CD>
+			<CHMCLS_NM>금속가공유</CHMCLS_NM>
+			<CHMCLS_GROUP_CD>0</CHMCLS_GROUP_CD>
+			<CHMCLS_GROUP_SEQ>0</CHMCLS_GROUP_SEQ>
+			<LABRR_CD>6</LABRR_CD>
+			<LABOR_CND>1조1교대</LABOR_CND>
+			<LABOR_TIME>9</LABOR_TIME>
+			<CHMCLS_EXPSR_TIME>540</CHMCLS_EXPSR_TIME>
+			<CHMCLS_EXPSR_CYCLE></CHMCLS_EXPSR_CYCLE>
+			<WEM_LC>*1</WEM_LC>
+			<LABRR_NM></LABRR_NM>
+			<WEM_TIME_FROM>0859</WEM_TIME_FROM>
+			<WEM_TIME_TO>1610</WEM_TIME_TO>
+			<WEM_CO>0</WEM_CO>
+			<WEM_VALUE_NOW_ETC>3</WEM_VALUE_NOW_ETC>
+			<WEM_VALUE_NOW>0</WEM_VALUE_NOW>
+			<WEM_VALUE_PREV_ETC>5</WEM_VALUE_PREV_ETC>
+			<WEM_VALUE_PREV>0</WEM_VALUE_PREV>
+			<WEM_VALUE_AVRG_ETC>3</WEM_VALUE_AVRG_ETC>
+			<WEM_VALUE_AVRG>0</WEM_VALUE_AVRG>
+			<EXPSR_STDR_VALUE>0.71</EXPSR_STDR_VALUE>
+			<EXPSR_STDR_SE>1</EXPSR_STDR_SE>
+			<EXPSR_STDR_UNIT>2</EXPSR_STDR_UNIT>
+			<WEN_EVL_RESULT>1</WEN_EVL_RESULT>
+			<ANALS_MTH></ANALS_MTH>
+			<WEM_MTH>505</WEM_MTH>
+			<JSSFC_CD></JSSFC_CD>
+			<JSSFC_NM></JSSFC_NM>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM16">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_RESULT_SEQ>2</WEM_RESULT_SEQ>
+			<DEPT_NM>헷딩/로링</DEPT_NM>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<UNIT_WRKRUM_NM>헷딩/로링</UNIT_WRKRUM_NM>
+			<CHMCLS_CD>25001</CHMCLS_CD>
+			<CHMCLS_NM>금속가공유</CHMCLS_NM>
+			<CHMCLS_GROUP_CD>0</CHMCLS_GROUP_CD>
+			<CHMCLS_GROUP_SEQ>0</CHMCLS_GROUP_SEQ>
+			<LABRR_CD>6</LABRR_CD>
+			<LABOR_CND>1조1교대</LABOR_CND>
+			<LABOR_TIME>9</LABOR_TIME>
+			<CHMCLS_EXPSR_TIME>540</CHMCLS_EXPSR_TIME>
+			<CHMCLS_EXPSR_CYCLE></CHMCLS_EXPSR_CYCLE>
+			<WEM_LC>*2</WEM_LC>
+			<LABRR_NM></LABRR_NM>
+			<WEM_TIME_FROM>0859</WEM_TIME_FROM>
+			<WEM_TIME_TO>1610</WEM_TIME_TO>
+			<WEM_CO>0</WEM_CO>
+			<WEM_VALUE_NOW_ETC>3</WEM_VALUE_NOW_ETC>
+			<WEM_VALUE_NOW>0</WEM_VALUE_NOW>
+			<WEM_VALUE_PREV_ETC>5</WEM_VALUE_PREV_ETC>
+			<WEM_VALUE_PREV>0</WEM_VALUE_PREV>
+			<WEM_VALUE_AVRG_ETC>3</WEM_VALUE_AVRG_ETC>
+			<WEM_VALUE_AVRG>0</WEM_VALUE_AVRG>
+			<EXPSR_STDR_VALUE>0.71</EXPSR_STDR_VALUE>
+			<EXPSR_STDR_SE>1</EXPSR_STDR_SE>
+			<EXPSR_STDR_UNIT>2</EXPSR_STDR_UNIT>
+			<WEN_EVL_RESULT>1</WEN_EVL_RESULT>
+			<ANALS_MTH></ANALS_MTH>
+			<WEM_MTH>505</WEM_MTH>
+			<JSSFC_CD></JSSFC_CD>
+			<JSSFC_NM></JSSFC_NM>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM19">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<ACCDT_CNTRVS>1. 측정결과의 평가
+ 가) 헷딩/로링 작업으로 볼트를 제조하는 업체로서 작업 시 노출되는 주 유해인자로는 소음, 금속가공유가
+     있으며, 금회 작업환경측정은 산업안전보건법 제125조, 동법 시행규칙 제190조에 의거 전 공정에
+     대한 작업환경측정을 진행하였으며, 측정결과 소음이 노출기준 초과로 평가되었음.
+     더욱 쾌적한 작업환경조성을 위하여 아래 사항이 권고 되오니 참고하여 주시기 바람.
+
+  (1) 불검출(Non detection)
+    검출한계(LOD, limit of detection) 미만의 값을 의미하며, 분석기기에서 검출되지 않음.
+  (2) 검출한계(LOD, limit of detection)
+    어떤 분석 절차에서 신뢰성 있게 검출할 수 있는 분석물질의 가장 낮은 농도 또는 주어진 분석절차에
+    따라 합리적인 확실성을 가지고 분석기기에서 검출될 수 있는 가장 작은 농도 또는 양
+  (3) 정량한계(LOQ, limit of quantification)
+    어느 주어진 분석 절차에 따라서 분석기기에서 합리적인 신뢰성을 가지고 정량 분석할 수 있는 가장 작은
+    농도 또는 양
+  (4) 미량(TRACE)
+    아주 낮게 검출되는 농도 또는 정량하기 어려운 수준의 농도로서, 검출한계와 정량한계 사이의 값으로
+    변동이 심해 신뢰수준이 낮은 값
+  (5) 본 작업환경측정결과 보고서는 산업안전보건법 제125조의 규정에 의거해 작업환경측정 대상인자에
+    대하여 "KOSHA Guide, NIOSH Method, OSHA Method" 등의 시료채취 및 분석지침을 기준으로 개인시료
+    채취기 및 시료채취 매체를 선정하여, 적정한 유량으로 시료채취 후 각각의 유해인자에 대한 적절한
+    분석방법을 적용함. 다만, 불가피하게 본원에서 분석이 불가능한 물질에 대해서는 외부분석을 의뢰함.
+  (6) 소음의 경우 "작업환경측정 및 정도관리 등에 관한 고시(제2020-44호)" 제26조, 제27조, 제28조에
+    의거하여 누적소음노출량측정기로 측정을 실시하였음. 사용된 누적소음노출량측정기는 측정 전 114dB(A)
+    에서 보정을 실시하였고, 동 고시에 따라 청감보정회로는 A특성, 지시침의 동작은 느린(Slow)으로,
+    Criteria=90dB(A), Exchange Rate=5dB(A), Threshold=80dB(A)로 설정하였으며, 소음 측정기의 센서
+    부분을 작업 근로자의 귀 위치(귀를 중심으로 반경 30cm인 반구)에 장착하여 측정을 실시하였음.
+  (7) 고용노동부 고시 제2020-48호 화학물질 및 물리적 인자의 노출기준 제6조(혼합물)에 의거, 화학물질이
+    2종 이상 혼재하는 경우 혼재하는 물질 간 유해성이 인체의 서로 다른 부위에 작용한다는 증거가 없는 한
+    유해작용은 가중되므로, 이를 평가하는 지수를 혼합유기화합물(EM)으로 표기하며, 산출되는 지수가 1을
+    초과하는 경우 노출기준을 초과하는 것으로 평가함.
+  (8) 노출기준의 보정
+   (가) 고용노동부 고시 제2020-44호 작업환경측정 및 정도관리 등에 관한 고시 제34조(입자상 물질의 농도
+        평가)에 의거, 1일 작업시간이 8시간을 초과하는 경우에는 다음 계산식에 따라 보정노출기준을 산출
+        한 후 측정치와 비교하여 평가함.
+
+      보정노출기준 = 8시간 노출기준 × (8 / h),  h = 노출시간 / 일
+
+   (나) 고용노동부 고시 제2020-44호 작업환경측정 및 정도관리 등에 관한 고시 제36조(소음수준의 평가)
+     제5항에 의거, 1일 작업시간이 8시간을 초과하는 경우에는 다음 계산식에 따라 보정노출기준을 산출한
+     후 측정치와 비교하여 평가함.
+
+2. 작업환경설비 실태 및 문제점
+ 가) 작업장 별도의 구별없이 6명의 작업자가 필요에 따라 헷딩, 로링, 공작실, 금형실(세척) 작업을 진행하고
+     있으며, 설비특성상 금속가공유가 고속회전체에 의해 미스트 형태로 발생되는 설비는 아니지만 제품이
+     트레이로 낙하하고, 선별기를 거치면서 제품에 뭍어있는 방청유 등이 미량이라도 미스트형태로 발생될
+     우려가 있음.
+  (1) 헷딩기는 선별기에 상방향 국소배기장치를 이용하여 유해인자를 저감하고 있으며, 출입문을 통해 전체
+      환기를 병행하고 있음.
+  (2) 금형실의 세척 및 방청 작업공간에는 국소배기장치가 없음.
+  (3) 작업자의 보호구 착용 상태 및 보호구 표지판의 부착상태는 양호한 편임.
+  (4) 헷딩/로링 공정의 소음결과는 아래와 같으며, 설비 가동음과 작업량에 따른 제품 마찰음이 불규칙적으로
+      발생되므로 가동장비 수와 제품생산량에 따라 소음수치가 상이할 수 있음.
+     2023년 상반기 : 87.1~88.7 dB(A)
+     2023년 하반기 : 83.8~86.9 dB(A)
+     2024년 상반기 : 89.6~92.6 dB(A)
+     2024년 하반기 : 86.7~86.9 dB(A)
+     2025년 상반기 : 86.0~88.7 dB(A)
+     2025년 하반기 : 87.3~89.4 dB(A)
+     2026년 상반기 : 88.9~89.4 dB(A)
+     2026년 하반기 : 88.6~90.9 dB(A)
+
+3. 대책
+ 3-1) 공학적 대책
+  가) 헷딩 공정에서 가동되고 있는 국소배기장치가 제어풍속을 유지할 수 있도록 주기적인 점검을 하시기
+      바라며, 아래와 같은 사항을 추가적으로 점검 하시어 적정 효율을 유지 할수 있도록 관리바람.
+      또한 공작실과 세척 및 방청 작업을 실시하는 금형실의 경우 작업환경관리 차원에서 안전보건규칙
+      제83조(가스 등의 발산 억제 조치)에 따라 가스ㆍ증기ㆍ미스트ㆍ흄 또는 분진 등이 발산되어
+      근로자의 건강장해가 발생하지 않도록 해당 가스 등의 공기 중 발산을 억제하는 설비나 발산원을
+      밀폐하는 설비 또는 국소배기장치의 설치를 권장하며, 작업상 국소배기장치의 설치가 여의치 않을
+      경우 전체환기 또는 고정되지 않고, 이동이 가능한 이동식 국소배기장치 또는 이동식 환기팬 등 작업
+      조건에 맞는 적절한 환기 설비를 선택하여 작업자에게 노출을 최소화하여 주시기 바람.
+   ※ 산업안전보건기준에 관한 규칙(안전보건규칙) [별표13]
+      관리대상 유해물질 관련 국소배기장치 후드의 제어풍속(제429조)
+         ============================================================================
+         물질의 상태                         후드형식                제어풍속(m/sec)
+         ----------------------------------------------------------------------------
+                                           포위식 포위형                   0.4                  
+         가스 상태                       외부식 측방흡인형                 0.5
+                                         외부식 하방흡인형                 0.5
+                                         외부식 상방흡인형                 1.0
+         ----------------------------------------------------------------------------
+         입자 상태                        포위식 포위형                     0.7
+                                         외부식 측방흡인형                  1.0
+                                         외부식 하방흡인형                  1.0
+                                         외부식 상방흡인형                  1.2             
+         ============================================================================
+
+
+ 3-2) 관리적 대책
+  가) 귀사의 금회 작업환경측정 결과 소음이 1일9시간 노출기준인 89.1504 dB(A)를 초과하여 평가됨에 따라
+    「산업안전보건기준에 관한 규칙」 제517조에 의거하여 청력보존 프로그램을 수립 시행하셔야 함.
+     [2024년 6월 28일 산업안전보건기준에 관한 규칙 개정 및 시행- 작업환경측정 결과 85 dB(A)이상]
+   (1)「청력보존프로그램」이라 함은 소음의 노출평가결과에 따른 공학적 대책, 청력보호구의 지급 및 착용,
+       소음의 유해성과 예방에 관한 교육, 정기적 청력검사, 기록·관리 등이 포함된 소음성 난청을 예방
+       관리하기 위한 종합적인 계획을 말함.
+   (2) 공학적 대책
+    가. 음원대책-&gt;발생원 제거
+    (가) 기계적 원인에 의한 소음
+     ① 저소음기계로 변경
+     ② 기계의 방진지지
+     ③ 기계운전의 정상화 유지
+     ④ 소음발생부위에 소음기 설치
+    나. 음원대책-&gt;음원의 밀폐
+    (가) 음원의 밀폐
+     ① 소음발생 시 차음도가 높은 차음재를 사용
+     ② 진동발생 기계로 인한 소음발생 시 방진재를 사용
+     ③ 급·배기구 측의 배구부에서 소음 발생 시 소음기 또는 흡음장치를 사용
+     ④ 연결부 파손에 의한 소음 발생 시 진동 절연처리 실시
+     ⑤ 벽면의 반사음에 의한 실내 소음수준 증가 시 내면에 흡음제 처리
+     ⑥ 차음재 선택 시 단층보다 이중층으로 된 것을 선택하여 사용
+    다. 전파경로 대책
+    (가) 거리감소와 지향성-&gt;음원과 작업자와의 거리가 멀어질수록 음의 세기는 거리의 반비례하여 감소
+         하므로 소음이 발생하는 기계에서 최대한 멀리 떨어진 곳에서 작업대 설치
+    (나) 차음-&gt;소음원과 작업자 간에 차음재를 사용하여 실간을 분리 또는 격리
+    (다) 흡음처리
+     ① 실내에 흡음처리 할 경우, 평균음압레벨이 저하
+     ② 차음층에 구멍을 낸 그라스울, 락울 등을 삽입 시키면 차음효과가 더 커짐
+     ③ 복도나 덕트 내를 흡음처리하면 잔향음 감소
+   (3) 관리적 대책 : 작업시간의 조절과 수시로 작업위치를 변경하는 방법이 있으며, 개인청력보호구
+       (귀마개)를 착용하여 고소음에 대한 폭로를 저감시킬 수 있음. 현재와 같이 작업 시 차음보호구 착용이
+       이루어질 수 있도록 지속적인 관리를 통하여 작업자의 청력을 보호하시길 바라며, 정기적인 검진
+       (배치 전 검진. 일반 및 특수검진)을 실시하시어 소음작업으로 인한 청력손실 및 소음성난청 등의 건강        장해가 발생하지 않도록 관리자의 세심한 지도, 관리바람.
+   (4) 개인위생적 대책 : 청결하지 못한 청력보호구 사용 시 외청도(귓속)에 질병을 유발할 수 있으므로
+       주기적인 교체를 통해 청결한 보호구를 지급하여 작업자의 개인위생에 힘써 주시길 바라며 공정
+       내에서의 음식물 반입과 흡연 등을 삼가시고, 식사 전 및 퇴근시 손과 얼굴 등을 깨끗이 하시어 개인
+       청결에 만전을 기해주시기 바람.
+   (5) 소음에 관한 교육 실시
+      사업주는 소음작업[85dB(A)이상], 강렬한 소음작업[노출기준 초과] 또는 충격소음작업[120dB(A)초과/
+      1만회 이상 등]에 작업자를 종사하도록 하는 때에는 작업자에게 주기적인 교육을 실시해야 함.
+    ※ 산업안전보건기준에 관한 규칙 제514조
+     가. 해당 작업장소의 소음수준
+     나. 인체에 미치는 영향과 증상
+     다. 보호구의 선정과 착용 방법
+     라. 그 밖에 소음으로 인한 건강장해 방지에 필요한 사항
+   (6) 귀마개 착용 시 주의사항
+     가. 최초 착용 시 외부의 소음이 줄어든 반면 자신의 음성이 크게 들리므로 근로자들의 대화 목소리가
+         낮아지고 의사전달이 어렵게 되어서 착용을 기피하는 경우도 있으므로 유의하여야 함.
+     나. 귀마개를 헐렁하게 끼우거나 귀덮개를 바르게 착용하지 않으면 소음감쇠 효과는 반감됨.
+     다. 귀마개 등의 보호구는 한국산업안전공단 검정을 필한 양질의 보호구를 사용해야 함.
+     라. 귀마개는 청결히 사용하지 않으면, 외청도에 염증이 생기는 등 부작용이 생기므로 주의하여야 함.
+
+  나) 제품에 남아있거나 설비 사이의 바닥에 떨어진 금속가공유의 방치 시 부패되어 악취를 유발할 수
+      있으니 주기적으로 제거하거나 닦아주시기 바람.
+   (1) 월요일악취란?
+      월요일에 출근했을 때 금속가공유에서 심한 악취가 나는 현상으로 주말에 기계를 멈춰 놓으면 금속
+      가공유가 정체되어 미생물이 급속하게 번식함. 비록 작업은 하지 않더라도 금속가공유는 계속 순환
+      시키는 것이 좋음.
+   (2) 오일미스트를 제거하기 위한 환기장치 기본
+      많은 사업장에서 미스트 콜렉터를 이용하고 있는데, 사실은 실외로 덕트를 빼내어 배기하는 것이 좋음.
+      미스트 콜렉터가 적절히 설치되지 않을 경우 오일미스트가 증발되어 다시 실내의 공기를 오염시키기
+      때문임. 미스트 콜렉터는 미스트의 발생부위에 가장 가까이 설치 되는 것이 바람직함.
+
+  다) 작업자가 적정보호구 (전면형 유기증기용 방독/1급 방진 겸용 마스크: 한국산업안전보건공단(검정품))를
+      반드시 착용하고 발생되는 유해인자로부터 노출을 최소화할 수 있도록 관리하시기 바라며, 보호구착용은
+      작업자의 적극적인 참여가 있어야 그 효율이 높아지므로 관리자는 보호구의 올바른 착용법에 대한
+      실질적인 교육을 통하여 작업자의 보호구 착용이 지속적으로 습관화 될 수 있도록 관리하시기 바람.
+
+  라) 물질안전보건자료(MSDS) 최신본 확보 및 게시 안내
+   (1) 물질안전보건자료(MSDS) 제출 의무 및 영업비밀 비공개 승인제도란 노동자의 건강장해를 유발하는 화학
+       제품에 대한 관리를 강화하기 위해 유해·위험성이 있는 화학제품을 제조·수입하는 사업장은 물질
+       안전보건자료(MSDS)를 작성하여 고용노동부에 제출하고, 영업비밀은 사전에 비공개 승인을 받아 대체
+       자료로 기재하는 제도임.
+   (2) 2019년 1월 15일 개정된 산업안전보건법에 따른 물질안전보건자료(MSDS) 제출 의무 및 영업비밀 비공개
+       승인제도가 2026년 1월 16일부로 유예기간이 종료됨에 따라, 현재 취급 중인 화학제품의 MSDS가 '고용
+       노동부 제출번호'가 명확히 기재된 최신 MSDS인지 확인하고, 현장에 비치바람.
+
+ 3-3) 개인 위생적 대책
+  가) 자기 감염 및 내/외부적 교차오염을 예방하여 건강을 유지할 수 있도록 개인위생관리에 만전을 기하실
+      수 있도록 아래 사항을 참조하여 주시기 바람.
+   (1) 작업복은 오염물질이 육안으로 보이지 않더라도 오염되었다고 생각하여 작업복을 입은 채로 흡연 및
+       음식물 섭취는 가급적 피하시고 식사 전에는 손과 얼굴을 깨끗이 씻으시기 바람.
+   (2) 작업복은 작업장 내에서만 착용하시고, 세탁 시 반드시 일반복과 분리하여 세탁하시기 바람.
+   (3) 작업자들은 개인보호구 착용 전 손을 청결하게 하신 후 착용하시기 바람.
+   (4) 취급하는 화학물질이 눈이나 피부에 닿았을 경우 즉시 깨끗한 물로 15분 이상 씻어내시기 바람.
+
+4. 기 타
+ 가) 금회 실시한 작업환경측정 결과보고서는 산업안전보건법 제 125조 제 6항의 규정에 의해 사업주는 다음
+     각 호의 방법으로 해당작업장 근로자에게 알리시기 바람.
+  (1) 사업장 내의 게시판에 부착하는 방법
+  (2) 사보에 게재하는 방법
+  (3) 자체 정례조회시 집합교육에 의한 방법
+  (4) 기타 당해 근로자들이 작업환경측정결과를 알 수 있는 방법
+
+ 나) 산업안전보건법 제125조 및 동법 시행규칙 제186조의 규정에 의하여 작업장 또는 작업공정이 신규 또는
+     변경되어 작업환경측정 대상 작업장이 된 경우 30일 이내 실시하고, 그 후 매 반기에 1회 이상 실시하여
+     그 결과에 따른 문제점을 개선하셔야함. 작업환경측정결과를 기록한 서류는 보존기간을 5년으로 하되,
+     고용노동부장관이 고시하는 물질에 대한 기록이 포함된 서류는 30년간 보존하시기 바람.
+
+ 다) 귀사의 노출기준 초과 공정에 대한 법적인 사항
+  (1) 노출기준 초과부서는 개선 완료 또는 개선 중인 경우 이를 인정 할 수 있는 증명서류를, 미개선 중인
+      경우는 개선 계획서를 제출
+  (2) 노출기준 초과에 따른 특수건강진단 주기 단축 2년 1회→ 1년 1회(하기 내용 참조)
+     산업안전보건법 시행규칙 제202조 제2항에 의거 사업주는 법 제125조에 따른 사업장의 작업환경측정
+     결과 또는 특수건강진단 실시 결과에 따라 다음 각 호의 어느 하나에 해당하는 근로자에 대해서는 다음
+     회에 한정하여 관련 유해인자별로 특수건강진단 주기를 2분의 1로 단축하여야 한다.
+  (가) 작업환경을 측정한 결과 노출기준 이상인 작업공정에서 해당 유해인자에 노출되는 모든 근로자
+  (나) 특수건강진단, 수시건강진단 또는 임시건강진단을 실시한 결과 직업병 유소견자가 발견된 작업공정
+       에서 해당 유해인자에 노출되는 모든 근로자
+  (다) 특수건강진단 또는 임시건강진단을 실시한 결과 해당 유해인자에 대하여 특수건강진단 실시 주기를
+       단축하여야 한다는 의사의 판정을 받은 근로자
+
+ 라) 금속가공유의 미스트에 노출되면 눈, 코, 호흡기에 자극과 기관지염이나 천식과 같은 호흡장해가 유발될
+     수 있으며, 피부에 노출되었을 때 피부질환을 유발하기 쉬우므로 기계가공 작업자는 안전복, 안전장갑,
+     안전화 등과 같이 신체 부위의 노출을 최소화 할 수 있는 보호구를 착용하거나, 산업용 피부 보호제인
+     피부보호용 크림을 사용하여 금속가공유 노출에 의한 장해를 방지 할 수 있도록 관리가 필요함.</ACCDT_CNTRVS>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM27">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<FEE_DTLS_CL_CD>505</FEE_DTLS_CL_CD>
+			<CL_IEM_NM>오일미스트</CL_IEM_NM>
+			<WEM_MTH_NM>추출법</WEM_MTH_NM>
+			<FEE_DTLS_UNTPC>0</FEE_DTLS_UNTPC>
+			<FEE_DTLS_QY>2</FEE_DTLS_QY>
+			<FEE_DTLS_AMT>0</FEE_DTLS_AMT>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM27">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<FEE_DTLS_CL_CD>21</FEE_DTLS_CL_CD>
+			<CL_IEM_NM>소음</CL_IEM_NM>
+			<WEM_MTH_NM>소음노출량계</WEM_MTH_NM>
+			<FEE_DTLS_UNTPC>34900</FEE_DTLS_UNTPC>
+			<FEE_DTLS_QY>2</FEE_DTLS_QY>
+			<FEE_DTLS_AMT>69800</FEE_DTLS_AMT>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM36">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<SPCL_MDEXMN_SEQ>1</SPCL_MDEXMN_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD>31001</CHMCLS_CD>
+			<CHMCLS_NM>소음</CHMCLS_NM>
+			<LABRR_CNT>6</LABRR_CNT>
+			<REMARK>소음초과</REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM36">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<SPCL_MDEXMN_SEQ>2</SPCL_MDEXMN_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD>25001</CHMCLS_CD>
+			<CHMCLS_NM>금속가공유</CHMCLS_NM>
+			<LABRR_CNT>6</LABRR_CNT>
+			<REMARK></REMARK>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM37">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<USE_ACCDT_SEQ>1</USE_ACCDT_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD></CHMCLS_CD>
+			<CHMCLS_NM>Top spin vg 46</CHMCLS_NM>
+			<MNFCTUR_USE_YN>2</MNFCTUR_USE_YN>
+			<USEPRPS_CD>77</USEPRPS_CD>
+			<USEPRPS_NM>윤활유</USEPRPS_NM>
+			<MT_TRTMNT_QY>100</MT_TRTMNT_QY>
+			<MT_TRTMNT_UNIT>05</MT_TRTMNT_UNIT>
+			<TMPR_YN>0</TMPR_YN>
+			<AST_YN>0</AST_YN>
+			<PERM_CNSMP_QY_YN>0</PERM_CNSMP_QY_YN>
+			<REMARK>여름용</REMARK>
+			<MSDS_MANAGE_CD></MSDS_MANAGE_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM37">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<USE_ACCDT_SEQ>2</USE_ACCDT_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD></CHMCLS_CD>
+			<CHMCLS_NM>Top spin vg 32</CHMCLS_NM>
+			<MNFCTUR_USE_YN>2</MNFCTUR_USE_YN>
+			<USEPRPS_CD>77</USEPRPS_CD>
+			<USEPRPS_NM>윤활유</USEPRPS_NM>
+			<MT_TRTMNT_QY>100</MT_TRTMNT_QY>
+			<MT_TRTMNT_UNIT>05</MT_TRTMNT_UNIT>
+			<TMPR_YN>0</TMPR_YN>
+			<AST_YN>0</AST_YN>
+			<PERM_CNSMP_QY_YN>0</PERM_CNSMP_QY_YN>
+			<REMARK>겨울용</REMARK>
+			<MSDS_MANAGE_CD></MSDS_MANAGE_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM37">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<USE_ACCDT_SEQ>3</USE_ACCDT_SEQ>
+			<PROCS_CD>80004</PROCS_CD>
+			<PROCS_NM>헷딩/로링</PROCS_NM>
+			<CHMCLS_CD></CHMCLS_CD>
+			<CHMCLS_NM>Tectyl rp 350</CHMCLS_NM>
+			<MNFCTUR_USE_YN>2</MNFCTUR_USE_YN>
+			<USEPRPS_CD>77</USEPRPS_CD>
+			<USEPRPS_NM>방청유</USEPRPS_NM>
+			<MT_TRTMNT_QY>1</MT_TRTMNT_QY>
+			<MT_TRTMNT_UNIT>05</MT_TRTMNT_UNIT>
+			<TMPR_YN>0</TMPR_YN>
+			<AST_YN>0</AST_YN>
+			<PERM_CNSMP_QY_YN>0</PERM_CNSMP_QY_YN>
+			<REMARK></REMARK>
+			<MSDS_MANAGE_CD></MSDS_MANAGE_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM37">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<USE_ACCDT_SEQ>4</USE_ACCDT_SEQ>
+			<PROCS_CD>28045</PROCS_CD>
+			<PROCS_NM>세척</PROCS_NM>
+			<CHMCLS_CD></CHMCLS_CD>
+			<CHMCLS_NM>경유</CHMCLS_NM>
+			<MNFCTUR_USE_YN>2</MNFCTUR_USE_YN>
+			<USEPRPS_CD>77</USEPRPS_CD>
+			<USEPRPS_NM>세척용</USEPRPS_NM>
+			<MT_TRTMNT_QY>20</MT_TRTMNT_QY>
+			<MT_TRTMNT_UNIT>05</MT_TRTMNT_UNIT>
+			<TMPR_YN>0</TMPR_YN>
+			<AST_YN>0</AST_YN>
+			<PERM_CNSMP_QY_YN>0</PERM_CNSMP_QY_YN>
+			<REMARK>측정대상없음.</REMARK>
+			<MSDS_MANAGE_CD></MSDS_MANAGE_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM37">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<USE_ACCDT_SEQ>5</USE_ACCDT_SEQ>
+			<PROCS_CD>21000</PROCS_CD>
+			<PROCS_NM>용접</PROCS_NM>
+			<CHMCLS_CD></CHMCLS_CD>
+			<CHMCLS_NM>CR-13</CHMCLS_NM>
+			<MNFCTUR_USE_YN>2</MNFCTUR_USE_YN>
+			<USEPRPS_CD>77</USEPRPS_CD>
+			<USEPRPS_NM>용접</USEPRPS_NM>
+			<MT_TRTMNT_QY>1</MT_TRTMNT_QY>
+			<MT_TRTMNT_UNIT>02</MT_TRTMNT_UNIT>
+			<TMPR_YN>0</TMPR_YN>
+			<AST_YN>0</AST_YN>
+			<PERM_CNSMP_QY_YN>0</PERM_CNSMP_QY_YN>
+			<REMARK>임시작업</REMARK>
+			<MSDS_MANAGE_CD></MSDS_MANAGE_CD>
+		</CHILD_NODE1>
+		<CHILD_NODE1 ID="HW_WREM38">
+			<WEM_YEAR>2026</WEM_YEAR>
+			<WEM_HT>2</WEM_HT>
+			<INDDIS_NO>13381233400</INDDIS_NO>
+			<INDOPEN_NO>00000000000</INDOPEN_NO>
+			<INDDIS_NO_SEQ>0</INDDIS_NO_SEQ>
+			<WEM_RESULT_SEQ>1</WEM_RESULT_SEQ>
+			<CHMCLS_CD>31001</CHMCLS_CD>
+			<CHMCLS_NM>소음</CHMCLS_NM>
+			<WEM_RESULT_PROCS_CNT>1</WEM_RESULT_PROCS_CNT>
+			<WEM_RESULT_MAX>90.9</WEM_RESULT_MAX>
+			<WEM_RESULT_UNIT>dB(A)</WEM_RESULT_UNIT>
+			<OVER_EXPSR_CNT></OVER_EXPSR_CNT>
+			<OVER_EXPSR_COMPT_CNT></OVER_EXPSR_COMPT_CNT>
+			<OVER_EXPSR_PROGRS_CNT></OVER_EXPSR_PROGRS_CNT>
+			<OVER_EXPSR_NOT_CNT></OVER_EXPSR_NOT_CNT>
+			<IMPRVM_CN></IMPRVM_CN>
+		</CHILD_NODE1>
+	</NODE_SECTION>
+</DeclarationOfRelease>
