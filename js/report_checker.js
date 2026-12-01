@@ -2,9 +2,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'https://esm.sh/react@18.2.0';
 import ReactDOM from 'https://esm.sh/react-dom@18.2.0';
 import {
-    FileCheck2, Upload, Home, AlertTriangle, CheckCircle2, Info, XCircle,
-    RefreshCw, Download, Trash2, Building2, FileText,
-    SpellCheck, Database, User
+    ClipboardList, Upload, Home, AlertTriangle, CheckCircle2, Info, AlertCircle,
+    RotateCcw, Download, Trash2, Building2, FileText, Printer,
+    Edit3, Database, User
 } from 'https://esm.sh/lucide-react@0.263.1';
 import { supabase, checkAuth } from './config.js';
 
@@ -879,70 +879,118 @@ function renderHighlightedText(text, highlights) {
 }
 
 // ──────────────────────────────────────────
-// 7. 엑셀 검수 결과 다운로드
+// 7. 워드(.doc) 검수 결과 다운로드
 // ──────────────────────────────────────────
-function exportAuditExcel(reports) {
-    if (typeof XLSX === 'undefined') {
-        alert('엑셀 라이브러리(SheetJS)가 로드되지 않았습니다.');
-        return;
-    }
-    if (!reports || reports.length === 0) {
+function escHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function exportAuditWord(reports, selectedReport) {
+    const targets = reports && reports.length > 0 ? reports : (selectedReport ? [selectedReport] : []);
+    if (targets.length === 0) {
         alert('다운로드할 검수 결과가 없습니다.');
         return;
     }
 
-    const summaryRows = [
-        ['파일명', '사업장명(XML)', '연도', '반기', '측정기간', 'DB매칭상태', '오류(건)', '주의(건)', '참고(건)']
-    ];
-    const detailRows = [
-        ['파일명', '사업장명', '심각도', '분류', '검토 항목', 'XML 값', 'DB/기대 값', '상세 내용']
-    ];
-
-    reports.forEach(rep => {
+    const today = new Date().toLocaleDateString('ko-KR');
+    const sectionsHtml = targets.map((rep, rIdx) => {
         const s = rep.parsed.summary;
+        const r = rep.matchedRecord;
         const halfStr = s.wemHt === '1' ? '상반기' : (s.wemHt === '2' ? '하반기' : s.wemHt);
-        summaryRows.push([
-            rep.parsed.fileName,
-            s.bizName,
-            s.wemYear,
-            halfStr,
-            `${fmtYmd(s.dateFrom)} ~ ${fmtYmd(s.dateTo)}`,
-            rep.matchedRecord ? `매칭됨 (ID:${rep.matchedRecord.id})` : '미매칭',
-            rep.audit.counts.error,
-            rep.audit.counts.warning,
-            rep.audit.counts.info,
-        ]);
+        const pageBreak = rIdx > 0 ? '<br clear="all" style="page-break-before:always" />' : '';
 
-        if (rep.audit.findings.length === 0) {
-            detailRows.push([rep.parsed.fileName, s.bizName, '정상', '-', '이상 없음', '-', '-', '모든 검증 항목 통과']);
-        } else {
-            rep.audit.findings.forEach(f => {
-                const sevLabel = f.severity === 'error' ? '오류' : (f.severity === 'warning' ? '주의' : '참고');
-                detailRows.push([
-                    rep.parsed.fileName,
-                    s.bizName,
-                    sevLabel,
-                    f.category,
-                    f.title,
-                    f.xmlVal,
-                    f.expectedVal,
-                    f.detail,
-                ]);
-            });
-        }
-    });
+        const dbCompareHtml = r ? `
+            <h3>1. 측정기록관리(DB) 대조 결과</h3>
+            <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:9.5pt;margin-bottom:14px;">
+                <tr style="background:#f1f5f9;font-weight:bold;text-align:center;">
+                    <th width="18%">항목</th><th width="34%">전산보고(XML)</th><th width="34%">측정기록관리(DB)</th><th width="14%">판정</th>
+                </tr>
+                <tr><td>사업장명</td><td>${escHtml(s.bizName)}</td><td>${escHtml(r.com_name)}</td><td align="center">${normalizeCompanyName(s.bizName) === normalizeCompanyName(r.com_name) ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
+                <tr><td>측정기간</td><td>${escHtml(fmtYmd(s.dateFrom))} ~ ${escHtml(fmtYmd(s.dateTo))}</td><td>${escHtml(r.start_date || '-')} ~ ${escHtml(r.end_date || '-')}</td><td align="center">${fmtYmd(s.dateFrom) === r.start_date && fmtYmd(s.dateTo) === r.end_date ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
+                <tr><td>연도/반기</td><td>${escHtml(s.wemYear)} ${escHtml(halfStr)}</td><td>${escHtml(r.target_year)} ${escHtml(r.half_year)}</td><td align="center">${String(s.wemYear) === String(r.target_year) && halfStr === r.half_year ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
+                <tr><td>근로자수</td><td>${escHtml(s.workerCnt)}명</td><td>${escHtml(r.worker_cnt ?? '-')}명</td><td align="center">${Number(s.workerCnt) === Number(r.worker_cnt) ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
+                <tr><td>지원여부</td><td>${s.support === '1' ? '대상' : '비대상'}</td><td>${escHtml(r.is_funded || '-')}</td><td align="center">${(s.support === '1' ? '대상' : '비대상') === r.is_funded ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
+                <tr><td>측정자</td><td>${escHtml(rep.parsed.inspectors.map(i => i.name).join(', ') || '-')}</td><td>${escHtml(r.inspector || '-')}</td><td align="center">${!r.inspector || rep.parsed.inspectors.some(i => (r.inspector || '').includes(i.name)) ? '일치' : '<b style="color:#d97706;">확인</b>'}</td></tr>
+                <tr><td>금액</td><td>${(Number(s.totAmt) || 0).toLocaleString()}원</td><td>실 ${(Number(r.actual_amt) || 0).toLocaleString()} / 청 ${(Number(r.billing_amt) || 0).toLocaleString()}원</td><td align="center">${Number(s.totAmt) === 0 || Number(s.totAmt) === Number(r.actual_amt) || Number(s.totAmt) === Number(r.billing_amt) ? '일치' : '<b style="color:#d97706;">확인</b>'}</td></tr>
+            </table>
+        ` : '<p style="color:#dc2626;font-weight:bold;">※ 측정기록관리(DB)와 자동 매칭된 기록이 없습니다.</p>';
 
-    const wb = XLSX.utils.book_new();
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-    wsSummary['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 8 }, { wch: 8 }, { wch: 24 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
-    XLSX.utils.book_append_sheet(wb, wsSummary, '파일별_요약');
+        const findingsRowsHtml = rep.audit.findings.length === 0
+            ? '<tr><td colspan="5" align="center" style="color:#059669;font-weight:bold;">이상 없음 (모든 검증 항목 통과)</td></tr>'
+            : rep.audit.findings.map(f => {
+                const sevLabel = f.severity === 'error' ? '<b style="color:#dc2626;">오류</b>' : (f.severity === 'warning' ? '<b style="color:#d97706;">주의</b>' : '<span style="color:#2563eb;">참고</span>');
+                return `<tr>
+                    <td align="center">${sevLabel}</td>
+                    <td align="center">${escHtml(f.category)}</td>
+                    <td><b>${escHtml(f.title)}</b><br/><span style="color:#475569;font-size:8.5pt;">${escHtml(f.detail)}</span></td>
+                    <td>${escHtml(f.xmlVal)}</td>
+                    <td>${escHtml(f.expectedVal)}</td>
+                </tr>`;
+            }).join('');
 
-    const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
-    wsDetail['!cols'] = [{ wch: 26 }, { wch: 20 }, { wch: 8 }, { wch: 12 }, { wch: 32 }, { wch: 22 }, { wch: 22 }, { wch: 55 }];
-    XLSX.utils.book_append_sheet(wb, wsDetail, '검수_상세내역');
+        return `${pageBreak}
+            <div style="margin-bottom:24px;">
+                <h2 style="color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:6px;margin-bottom:10px;">
+                    [${rIdx + 1}] ${escHtml(s.bizName)} (${escHtml(s.wemYear)}년 ${escHtml(halfStr)})
+                </h2>
+                <p style="font-size:9.5pt;color:#334155;margin:0 0 10px 0;">
+                    <b>파일명:</b> ${escHtml(rep.parsed.fileName)} &nbsp;|&nbsp;
+                    <b>측정기간:</b> ${escHtml(fmtYmd(s.dateFrom))} ~ ${escHtml(fmtYmd(s.dateTo))} &nbsp;|&nbsp;
+                    <b>측정자:</b> ${escHtml(rep.parsed.inspectors.map(i => i.name).join(', ') || '-')} &nbsp;|&nbsp;
+                    <b>결과 요약:</b> 오류 ${rep.audit.counts.error}건 / 주의 ${rep.audit.counts.warning}건 / 참고 ${rep.audit.counts.info}건
+                </p>
+                ${dbCompareHtml}
+                <h3>2. 상세 검수 내역 (${rep.audit.findings.length}건)</h3>
+                <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:9pt;">
+                    <tr style="background:#f1f5f9;font-weight:bold;text-align:center;">
+                        <th width="8%">구분</th><th width="12%">분류</th><th width="46%">검토 항목 및 상세 내용</th><th width="17%">XML 값</th><th width="17%">기준/DB 값</th>
+                    </tr>
+                    ${findingsRowsHtml}
+                </table>
+            </div>
+        `;
+    }).join('');
 
-    const today = new Date().toISOString().split('T')[0];
-    XLSX.writeFile(wb, `측정결과보고서_검수결과_${today}.xlsx`);
+    const wordHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+            <meta charset="utf-8">
+            <title>측정결과보고서 검토 결과</title>
+            <style>
+                body { font-family: '맑은 고딕', 'Malgun Gothic', sans-serif; font-size: 10pt; color: #1e293b; }
+                h1 { font-size: 16pt; color: #0f172a; margin-bottom: 4px; }
+                h3 { font-size: 11pt; color: #1e293b; margin: 12px 0 6px 0; }
+                table { border-color: #94a3b8; }
+                th, td { border: 1px solid #94a3b8; vertical-align: middle; }
+            </style>
+        </head>
+        <body>
+            <h1>측정결과보고서 검토 결과서</h1>
+            <p style="font-size:9pt;color:#64748b;margin-top:0;">검토일: ${escHtml(today)} · 총 ${targets.length}건 · 한국작업환경평가원(주)</p>
+            ${sectionsHtml}
+        </body>
+        </html>
+    `;
+
+    const blob = new Blob(['\uFEFF', wordHtml], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = new Date().toISOString().split('T')[0];
+    const namePrefix = targets.length === 1
+        ? `보고서검토_${(targets[0].parsed.summary.bizName || '결과').replace(/[\\/:*?"<>|]/g, '_')}`
+        : `측정결과보고서_검토결과_${targets.length}건`;
+    a.href = url;
+    a.download = `${namePrefix}_${dateStr}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 // ──────────────────────────────────────────
@@ -966,6 +1014,13 @@ function ReportCheckerApp() {
     useEffect(() => {
         const session = checkAuth();
         if (session) {
+            const name = String(session.user_name || '').trim();
+            const uid = String(session.user_id || '').trim().toLowerCase();
+            if (name !== '이승용' && uid !== 'vip-001' && uid !== 'vip-0001') {
+                alert('접근 권한이 없습니다.');
+                window.location.replace('main.html');
+                return;
+            }
             setUser(session);
             fetchDbData();
         }
@@ -1078,7 +1133,7 @@ function ReportCheckerApp() {
 
     return e('div', { className: 'min-h-screen flex flex-col bg-slate-50' },
         // 상단 헤더
-        e('header', { className: 'bg-gradient-to-r from-teal-700 via-teal-600 to-indigo-700 text-white shadow-lg sticky top-0 z-40' },
+        e('header', { className: 'no-print bg-gradient-to-r from-teal-700 via-teal-600 to-indigo-700 text-white shadow-lg sticky top-0 z-40' },
             e('div', { className: 'max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4' },
                 e('div', { className: 'flex items-center gap-4' },
                     e('a', {
@@ -1089,7 +1144,7 @@ function ReportCheckerApp() {
                     ),
                     e('div', null,
                         e('h1', { className: 'text-lg font-black flex items-center gap-2 tracking-tight' },
-                            e(FileCheck2, { size: 22 }),
+                            e(ClipboardList, { size: 22 }),
                             '측정결과보고서 검토',
                             e('span', { className: 'text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold' }, 'K2B XML ↔ 측정기록 대조')
                         )
@@ -1108,7 +1163,7 @@ function ReportCheckerApp() {
                         onClick: fetchDbData,
                         className: 'p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors border border-white/20',
                         title: '측정기록 DB 새로고침'
-                    }, e(RefreshCw, { size: 15, className: dbLoading ? 'animate-spin' : '' })),
+                    }, e(RotateCcw, { size: 15, className: dbLoading ? 'animate-spin' : '' })),
                     e('div', { className: 'px-3 py-1.5 rounded-full bg-white/15 text-xs font-bold flex items-center gap-1.5 border border-white/20' },
                         e(User, { size: 13 }), `${user.user_name} 님`
                     )
@@ -1120,7 +1175,7 @@ function ReportCheckerApp() {
         e('main', { className: 'max-w-7xl w-full mx-auto px-6 py-6 flex-1 flex flex-col gap-5' },
 
             // 업로드 & 툴바 패널
-            e('section', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5' },
+            e('section', { className: 'no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-5' },
                 e('div', { className: 'flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4' },
                     e('div', null,
                         e('h2', { className: 'text-base font-black text-slate-800 flex items-center gap-2' },
@@ -1131,11 +1186,15 @@ function ReportCheckerApp() {
                             '공단 전산보고용 파일(.txt / .xml)을 드래그하거나 선택하면 측정기록관리(DB)·내부 수치·시간·본문 오타를 즉시 대조합니다.'
                         )
                     ),
-                    e('div', { className: 'flex items-center gap-2 flex-shrink-0' },
+                    e('div', { className: 'flex items-center gap-2 flex-shrink-0 flex-wrap' },
                         reports.length > 0 && e('button', {
-                            onClick: () => exportAuditExcel(reports),
-                            className: 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors'
-                        }, e(Download, { size: 14 }), '검수결과 엑셀다운'),
+                            onClick: () => window.print(),
+                            className: 'px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors'
+                        }, e(Printer, { size: 14 }), '인쇄 / PDF'),
+                        reports.length > 0 && e('button', {
+                            onClick: () => exportAuditWord(reports, selectedReport),
+                            className: 'px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors'
+                        }, e(Download, { size: 14 }), '워드 다운로드 (.doc)'),
                         reports.length > 0 && e('button', {
                             onClick: () => { setReports([]); setSelectedReportId(null); },
                             className: 'px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center gap-1.5 transition-colors'
@@ -1171,7 +1230,7 @@ function ReportCheckerApp() {
             reports.length > 0 && e('div', { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start' },
 
                 // 좌측: 파일 목록
-                e('aside', { className: 'lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden' },
+                e('aside', { className: 'no-print lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden' },
                     e('div', { className: 'px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between' },
                         e('span', { className: 'text-xs font-black text-slate-700' }, `검토 대상 파일 (${reports.length}건)`),
                         e('span', { className: 'text-[11px] font-bold text-slate-400' }, '클릭하여 상세 보기')
@@ -1215,10 +1274,10 @@ function ReportCheckerApp() {
                 ),
 
                 // 우측: 선택된 파일 상세 검토 영역
-                selectedReport && e('section', { className: 'lg:col-span-8 flex flex-col gap-4' },
+                selectedReport && e('section', { className: 'lg:col-span-8 print-full-width flex flex-col gap-4' },
 
                     // 1) 개요 & 측정기록 매칭 카드
-                    e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5' },
+                    e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm print-shadow-none p-5' },
                         e('div', { className: 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100' },
                             e('div', null,
                                 e('div', { className: 'flex items-center gap-2 flex-wrap' },
@@ -1243,7 +1302,7 @@ function ReportCheckerApp() {
                         ),
 
                         // 측정기록 수동 매칭 셀렉터
-                        e('div', { className: 'mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-3' },
+                        e('div', { className: 'no-print mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-3' },
                             e('span', { className: 'text-xs font-black text-slate-600 flex items-center gap-1.5 flex-shrink-0' },
                                 e(Building2, { size: 14, className: 'text-indigo-600' }),
                                 '매칭된 측정기록:'
@@ -1305,8 +1364,8 @@ function ReportCheckerApp() {
                     ),
 
                     // 2) 상세 탭 (검수 결과 / 측정결과표 / 본문 오타 하이라이트)
-                    e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden' },
-                        e('div', { className: 'px-5 pt-3 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 bg-slate-50/60' },
+                    e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm print-shadow-none overflow-hidden' },
+                        e('div', { className: 'no-print px-5 pt-3 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 bg-slate-50/60' },
                             e('div', { className: 'flex gap-6' },
                                 [
                                     { key: 'findings', label: `🔍 검수 내역 (${selectedReport.audit.findings.length})` },
@@ -1344,12 +1403,12 @@ function ReportCheckerApp() {
                                 )
                                 : filteredFindings.map((f, idx) => {
                                     const style = f.severity === 'error'
-                                        ? { wrap: 'bg-red-50/70 border-red-200', badge: 'bg-red-600 text-white', label: '오류', icon: XCircle, iconCls: 'text-red-600' }
+                                        ? { wrap: 'bg-red-50/70 border-red-200', badge: 'bg-red-600 text-white', label: '오류', icon: AlertCircle, iconCls: 'text-red-600' }
                                         : (f.severity === 'warning'
                                             ? { wrap: 'bg-amber-50/70 border-amber-200', badge: 'bg-amber-500 text-white', label: '주의', icon: AlertTriangle, iconCls: 'text-amber-600' }
                                             : { wrap: 'bg-blue-50/60 border-blue-200', badge: 'bg-blue-500 text-white', label: '참고', icon: Info, iconCls: 'text-blue-600' });
 
-                                    return e('div', { key: idx, className: `p-4 rounded-xl border ${style.wrap}` },
+                                    return e('div', { key: idx, className: `p-4 rounded-xl border print-break-avoid ${style.wrap}` },
                                         e('div', { className: 'flex items-start gap-3' },
                                             e(style.icon, { size: 18, className: `${style.iconCls} flex-shrink-0 mt-0.5` }),
                                             e('div', { className: 'flex-1 min-w-0' },
@@ -1414,10 +1473,10 @@ function ReportCheckerApp() {
                         activeSubTab === 'texts' && e('div', { className: 'p-5 space-y-5' },
                             e('div', null,
                                 e('h4', { className: 'text-xs font-black text-slate-700 mb-2 flex items-center gap-1.5' },
-                                    e(SpellCheck, { size: 15, className: 'text-teal-600' }),
+                                    e(Edit3, { size: 15, className: 'text-teal-600' }),
                                     '예비조사 및 특이사항 (HW_WREM03)'
                                 ),
-                                e('pre', { className: 'p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-80 overflow-y-auto' },
+                                e('pre', { className: 'p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-80 overflow-y-auto print-scroll-visible' },
                                     renderHighlightedText(
                                         selectedReport.parsed.preliminary.map(p => p.text).join('\n'),
                                         selectedReport.audit.textHighlights.preliminary

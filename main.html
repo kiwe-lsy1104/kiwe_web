@@ -79,12 +79,19 @@
             supabase = window.supabase.createClient('https://jztrnwchgxymknjvsbkl.supabase.co', 'sb_publishable_Z8oriOCik8fZlnAMgznUMg_IhmmFQ33');
         } catch (e) { console.error(e); }
 
+        const canViewReportChecker = (u) => {
+            if (!u) return false;
+            const name = String(u.user_name || '').trim();
+            const uid = String(u.user_id || '').trim().toLowerCase();
+            return name === '이승용' || uid === 'vip-001' || uid === 'vip-0001';
+        };
+
         const MENU_ITEMS = [
+            { title: '측정결과보고서 검토', desc: '전산보고 XML ↔ 측정기록 오타·오류 대조', icon: 'clipboard-check', color: 'bg-cyan-600', path: 'report_checker.html', badge: 'NEW', mesModule: true, reportCheckerOnly: true },
             { title: '측정기록 관리', desc: '보고서 작성 및 조회', icon: 'clipboard-list', color: 'bg-indigo-600', path: 'records.html' },
             { title: '사업장 관리', desc: '사업장 DB 등록/수정', icon: 'building-2', color: 'bg-emerald-600', path: 'companies.html' },
             { title: '측정계획관리', desc: '차기 측정 일정 수립', icon: 'calendar-clock', color: 'bg-blue-500', path: 'plan.html', id: 'plan' },
             { title: '시료채취기록표(MES변환용)', desc: '엑셀 업로드 → 웹 양식 즉시 변환', icon: 'file-code-2', color: 'bg-teal-600', path: 'mes_converter.html', badge: 'NEW', mesModule: true },
-            { title: '측정결과보고서 검토', desc: '전산보고 XML ↔ 측정기록 오타·오류 대조', icon: 'clipboard-check', color: 'bg-cyan-600', path: 'report_checker.html', badge: 'NEW', mesModule: true },
             { title: '견적 관리', desc: '견적서 작성 및 발행 관리', icon: 'file-text', color: 'bg-rose-500', path: 'quotation.html' },
             { title: '일정 및 장비 관리', desc: '스케줄 및 장비 예약', icon: 'calendar-days', color: 'bg-orange-500', path: 'schedule.html' },
             { title: '유해인자 설정', desc: '유해인자 DB 및 채취·분석 기준', icon: 'flask-conical', color: 'bg-purple-600', path: 'hazard.html' },
@@ -246,7 +253,7 @@
                     )
                 ),
                 e('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" },
-                    MENU_ITEMS.map((item, idx) =>
+                    MENU_ITEMS.filter(item => !item.reportCheckerOnly || canViewReportChecker(user)).map((item, idx) =>
                         e('div', {
                             key: idx,
                             onClick: () => handleMenuClick(item),
