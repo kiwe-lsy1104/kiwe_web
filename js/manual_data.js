@@ -2,32 +2,36 @@
  * KiWE 측정관리 매뉴얼 데이터
  * 버전 및 공지사항은 Supabase에서 동적으로 로드됩니다.
  */
-const MANUAL_VERSION = '2.2.0';
-const MANUAL_UPDATED = '2026-09-28';
+const MANUAL_VERSION = '2.3.0';
+const MANUAL_UPDATED = '2026-12-02';
 
 const MANUAL_SECTIONS = [
   {
     id: 'section-overview',
     title: '시스템 개요',
     icon: '🏠',
-    tags: ['개요', '소개', '시스템', 'KiWE', '작업환경측정'],
+    tags: ['개요', '소개', '시스템', 'KiWE', '작업환경측정', '메인화면', '미사용메뉴'],
     content: `
       <p>KiWE 측정관리 시스템은 <strong>한국작업환경평가원(KiWE)</strong>의 작업환경측정 업무 전반을 디지털화한 웹 기반 플랫폼입니다.</p>
       <p>Supabase 클라우드 DB를 기반으로 실시간 데이터 동기화를 제공하며, PC 및 모바일 환경 모두를 지원합니다.</p>
-      <h4>주요 모듈</h4>
+      <h4>주요 메뉴 (메인 화면 카드)</h4>
       <ul>
         <li>📋 <strong>측정기록 관리</strong> – 보고서 작성 및 조회</li>
         <li>🏢 <strong>사업장 관리</strong> – 사업장 DB 등록/수정</li>
         <li>📅 <strong>측정계획관리</strong> – 차기 측정 일정 수립</li>
+        <li>💻 <strong>시료채취기록표(MES변환용)</strong> <code>NEW</code> – 엑셀 업로드 → 웹 양식 즉시 변환 및 인쇄</li>
         <li>📄 <strong>견적 관리</strong> – 견적서 작성 및 발행 관리</li>
-        <li>🧪 <strong>시료채취기록대장 (하반기 통합)</strong> – 유량보정 통합 · 공시료 자동 체크 · S/D/R 시료번호 체계</li>
         <li>🗓️ <strong>일정 및 장비 관리</strong> – 스케줄 및 장비 예약</li>
-        <li>📊 <strong>분석결과통보서</strong> – 유기화합물 및 전체 보고서</li>
-        <li>📈 <strong>시료통계관리</strong> – 분석 현황 조회 및 인쇄</li>
-        <li>🚗 <strong>법인 전기차 운행일지</strong> – 법인 차량 운행 기록 및 국세청 양식 출력</li>
-        <li>⚙️ <strong>평가원 관리 및 설정</strong> – 직원 권한 및 시스템 설정</li>
+        <li>🧪 <strong>유해인자 설정</strong> – 유해인자 DB 및 채취·분석 기준 관리</li>
+        <li>⚙️ <strong>평가원 관리 및 설정</strong> – 직원 권한 및 시스템 설정 (관리자 전용)</li>
       </ul>
+      <h4>하단 [미사용(기존) 메뉴 보기]</h4>
+      <p>메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 클릭하면 기존에 사용하던 레거시 메뉴(<code>상반기 시료대장</code>, <code>시료채취기록대장 (하반기 통합)</code>, <code>분석결과통보서</code>, <code>시료통계관리</code>)를 펼쳐서 진입할 수 있으며, 다시 클릭하면 <strong>[미사용 메뉴 접기]</strong>로 깔끔하게 숨길 수 있습니다.</p>
       <div class="tip-box">💡 처음 사용하신다면 <strong>사업장 관리</strong>에서 사업장을 먼저 등록하신 후, 측정기록을 추가하시기 바랍니다.</div>
+    `,
+    reportCheckerContent: `
+      <h4>📌 상단 [측정보고서 관련] 전용 메뉴</h4>
+      <p>메인 화면 상단 <strong>[🏢 홈페이지(정식 오픈)]</strong> 버튼 옆의 <strong>[측정보고서 관련]</strong> 버튼을 클릭하면 전용 팝업이 열리며, <strong>측정결과보고서 검토</strong>와 <strong>측정보고서 작성</strong> 카드 중 원하는 업무를 선택해 바로 이동할 수 있습니다.</p>
     `
   },
   {
@@ -109,6 +113,35 @@ const MANUAL_SECTIONS = [
     `
   },
   {
+    id: 'section-mes-converter',
+    title: '시료채취기록표(MES변환용)',
+    icon: '💻',
+    tags: ['시료채취기록표', 'MES', 'MES변환용', '엑셀', '변환', '인쇄', 'A4', '채취기록표', 'PDF'],
+    content: `
+      <p>시료채취기록표(MES변환용)는 MES에서 내려받은 엑셀 파일을 업로드하여 <strong>현장 수기 작성 및 인쇄에 최적화된 웹 양식으로 즉시 변환</strong>하는 클라이언트 전용 도구입니다.</p>
+      <div class="tip-box">🔒 업로드한 엑셀 파일은 서버에 저장되지 않고 브라우저 내에서 즉시 파싱·렌더링됩니다.</div>
+
+      <h4>📂 1. 엑셀 파일 업로드</h4>
+      <ol>
+        <li>파일명을 <code>사업장명_연도_반기.xlsx</code> (또는 <code>.xls</code>) 형식으로 준비하면 상단 제목이 자동으로 구성됩니다.</li>
+        <li>업로드 영역에 파일을 드래그 앤 드롭하거나 클릭해 선택합니다.</li>
+      </ol>
+
+      <h4>🛠️ 2. 화면 맞춤 설정 (컬럼 · 용지 · 행 수)</h4>
+      <ul>
+        <li><strong>컬럼 순서 및 너비 조절</strong>: 표 헤더를 좌우로 드래그하여 컬럼 순서를 바꾸거나, 경계를 끌어 열 너비를 자유롭게 조절할 수 있습니다.</li>
+        <li><strong>초기화 버튼</strong>: <code>🔀 컬럼 순서 초기화</code>, <code>📐 컬럼 너비 초기화</code>로 기본 레이아웃으로 되돌릴 수 있습니다.</li>
+        <li><strong>용지 방향 및 페이지 분할</strong>: 상단 툴바에서 <code>세로</code> / <code>가로</code>(A4) 방향과 <strong>페이지당 행 수</strong>(15·18·20·22·25·28·30행)를 선택합니다.</li>
+      </ul>
+
+      <h4>🖨️ 3. 인쇄 및 내보내기</h4>
+      <ul>
+        <li><button class="px-2 py-1 bg-indigo-600 text-white rounded text-xs">🖨️ 인쇄 / PDF 저장</button> : 불필요한 UI 없이 변환된 기록표만 깔끔하게 A4 용지로 인쇄하거나 PDF로 저장합니다.</li>
+        <li><button class="px-2 py-1 bg-emerald-600 text-white rounded text-xs">📥 엑셀다운</button> : 현재 배치된 양식을 엑셀 파일로 다운로드합니다.</li>
+      </ul>
+    `
+  },
+  {
     id: 'section-quotation',
     title: '견적서 작성 및 관리',
     icon: '📄',
@@ -162,11 +195,37 @@ const MANUAL_SECTIONS = [
     `
   },
   {
+    id: 'section-archived-menus',
+    title: '미사용(기존) 메뉴 보기',
+    icon: '🗂️',
+    tags: ['미사용', '기존메뉴', '미사용메뉴', '레거시', '상반기 시료대장', '하반기 통합', '분석결과통보서', '시료통계관리', '접기'],
+    content: `
+      <p>메인 화면의 복잡도를 줄이기 위해 현재 주력으로 사용하지 않는 기존 메뉴들은 <strong>메인 화면 하단의 [미사용(기존) 메뉴 보기]</strong> 버튼 안으로 정리되어 있습니다.</p>
+
+      <h4>📂 펼치기 / 접기 방법</h4>
+      <ol>
+        <li>메인 화면 하단 중앙의 <strong>[미사용(기존) 메뉴 보기 (4)]</strong> 버튼을 클릭하면 숨겨져 있던 4개의 기존 메뉴 카드가 펼쳐집니다.</li>
+        <li>확인이 끝나면 같은 위치의 <strong>[미사용 메뉴 접기]</strong> 버튼을 클릭해 다시 접을 수 있습니다.</li>
+      </ol>
+
+      <h4>📋 포함된 기존 메뉴 (4종)</h4>
+      <ul>
+        <li>🧪 <strong>상반기 시료대장</strong> (<code>sampling.html</code>) – 기존 상반기 시료채취기록대장</li>
+        <li>🧪 <strong>시료채취기록대장 (하반기 통합)</strong> (<code>sampling_new.html</code>) – 유량보정 통합 · 공시료 체크</li>
+        <li>📊 <strong>분석결과통보서</strong> (<code>analysis_unified.html</code>) – 유기화합물 및 전체 보고서</li>
+        <li>📈 <strong>시료통계관리</strong> (<code>sampling_manage.html</code>) – 분석 현황 조회 및 인쇄</li>
+      </ul>
+
+      <div class="tip-box">💡 기존 데이터 조회나 이전 양식 참고가 필요할 때만 펼쳐서 사용하시고, 평소에는 접어 두시면 메인 화면을 더욱 깔끔하게 이용하실 수 있습니다.</div>
+    `
+  },
+  {
     id: 'section-sampling',
     title: '시료채취기록대장 (하반기 통합)',
     icon: '🧪',
-    tags: ['시료', '채취', '대장', '시료대장', '시료ID', '작업자', '자동부여', '유량', '유량보정', '공시료', '번호재부여'],
+    tags: ['시료', '채취', '대장', '시료대장', '시료ID', '작업자', '자동부여', '유량', '유량보정', '공시료', '번호재부여', '미사용메뉴'],
     content: `
+      <div class="warn-box">🗂️ <strong>위치 안내</strong>: 이 메뉴는 메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 눌러 진입할 수 있습니다.</div>
       <p>하반기 통합 시료채취기록대장은 현장에서 포집한 공기/유기화합물 시료 내역을 기록하고, <strong>유량보정 컬럼 통합</strong>과 <strong>S/D/R 3원화 시료번호 체계</strong>, <strong>공시료 2건 누락방지 자동 검증</strong>을 지원하는 핵심 모듈입니다.</p>
       
       <h4>✨ 상단 툴바 및 필터 기능</h4>
@@ -230,11 +289,27 @@ const MANUAL_SECTIONS = [
     `
   },
   {
+    id: 'section-hazard',
+    title: '유해인자 설정',
+    icon: '🧪',
+    tags: ['유해인자', '설정', 'DB', '채취', '분석', '기준', '노출기준', 'CAS'],
+    content: `
+      <p>유해인자 설정에서는 작업환경측정 대상 물질의 <strong>유해인자 DB와 채취·분석 기준</strong>을 조회하고 관리합니다.</p>
+      <h4>주요 기능</h4>
+      <ul>
+        <li><strong>유해인자 DB 조회 및 관리</strong>: 유해인자명, CAS 번호, 분석방법, 측정매체, 노출기준(TWA/STEL) 등 기준 정보를 확인·관리합니다.</li>
+        <li><strong>측정·분석 연동</strong>: 등록된 유해인자 기준은 측정계획, 시료채취기록, 견적 및 보고서 작성 모듈과 연동됩니다.</li>
+      </ul>
+      <div class="tip-box">💡 메인 화면의 <strong>[유해인자 설정]</strong> 카드에서 바로 진입할 수 있습니다.</div>
+    `
+  },
+  {
     id: 'section-analysis',
     title: '분석결과통보서',
     icon: '📊',
-    tags: ['분석결과', '통보서', '유기화합물', '보고서', '출력', '결과', '분석'],
+    tags: ['분석결과', '통보서', '유기화합물', '보고서', '출력', '결과', '분석', '미사용메뉴'],
     content: `
+      <div class="warn-box">🗂️ <strong>위치 안내</strong>: 이 메뉴는 메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 눌러 진입할 수 있습니다.</div>
       <p>분석결과통보서는 분석 기관에서 받은 결과를 입력하고, <strong>법정 서식의 결과 통보서를 생성</strong>하는 기능입니다.</p>
       <h4>결과 입력</h4>
       <ol>
@@ -259,8 +334,9 @@ const MANUAL_SECTIONS = [
     id: 'section-sampling-manage',
     title: '시료통계관리',
     icon: '📈',
-    tags: ['시료통계', '통계', '현황', '분석현황', '조회', '인쇄', '집계'],
+    tags: ['시료통계', '통계', '현황', '분석현황', '조회', '인쇄', '집계', '미사용메뉴'],
     content: `
+      <div class="warn-box">🗂️ <strong>위치 안내</strong>: 이 메뉴는 메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 눌러 진입할 수 있습니다.</div>
       <p>시료통계관리는 등록된 시료 데이터를 집계하여 <strong>분석 현황을 한눈에 파악</strong>할 수 있는 통계 기능입니다.</p>
       <h4>통계 조회</h4>
       <ol>
@@ -344,6 +420,67 @@ const MANUAL_SECTIONS = [
         <li>위험인자 기준치(TWA, STEL) 업데이트</li>
       </ul>
       <div class="tip-box">💡 단가나 관리비 기준을 변경하면 이후 신규 작성되는 견적서에만 반영됩니다. 기존 견적에는 영향을 주지 않습니다.</div>
+    `
+  },
+  {
+    id: 'section-report-checker',
+    title: '측정결과보고서 검토',
+    icon: '🔍',
+    reportCheckerOnly: true,
+    tags: ['측정결과보고서', '검토', 'K2B', 'XML', 'TXT', '전산보고', '오타', '오류', '대조', '측정보고서 관련'],
+    content: `
+      <div class="warn-box">🔒 <strong>전용 메뉴 안내</strong>: 메인 화면 상단 <strong>[측정보고서 관련]</strong> → <strong>[측정결과보고서 검토]</strong> 카드를 선택하여 진입합니다.</div>
+      <p>K2B 전산보고용 파일(<code>.txt</code> / <code>.xml</code>)을 업로드하면 <strong>측정기록관리(DB)·사업장 정보·내부 수치·시간·주기·본문 오타</strong>를 자동으로 교차 대조하여 오류를 검출하는 검수 도구입니다.</p>
+
+      <h4>📂 1. 전산보고 파일 업로드</h4>
+      <ul>
+        <li>공단 전산보고용 <code>.txt</code> 또는 <code>.xml</code> 파일을 드래그 앤 드롭하거나 클릭해 업로드합니다. (예: <code>21121001_6M1_261201_0001.txt</code>)</li>
+        <li>브라우저 내에서 즉시 파싱 및 대조가 진행됩니다.</li>
+      </ul>
+
+      <h4>🔎 2. 자동 검수 항목 (4단계)</h4>
+      <ol>
+        <li><strong>[A] DB 대조</strong>: 측정기록관리 및 사업장 DB의 사업장명·측정일·담당자·인원·초과 여부 등을 전산보고 내용과 비교합니다.</li>
+        <li><strong>[B] 일정 · 시간 · 주기 정합성</strong>: 전체 측정시간, 중식시간 계산 및 차기 측정예정일 공식(초일산입 +6개월/12개월 -1일)을 검증합니다.</li>
+        <li><strong>[C] 수치 · 평가 · 요약 · 수수료 교차 검증</strong>: 결과요약(<code>HW_WREM38</code>)과 실제 측정치 최대값, 유해인자 목록(<code>HW_WREM04</code>)과 실제 측정 유해인자, 종합의견(<code>HW_WREM19</code>) 내 수치 언급 및 수수료(<code>HW_WREM27</code>)를 교차 검증합니다.</li>
+        <li><strong>[D] 서술형 텍스트 오타 · 복붙 검증</strong>: 본문 서술형 문구의 오타, 금칙어, 타 사업장명 혼입 등을 탐지합니다.</li>
+      </ol>
+
+      <h4>📑 3. 상세 확인 탭 및 출력</h4>
+      <ul>
+        <li><strong>검수 내역</strong> / <strong>측정결과 확인</strong> / <strong>본문 원문 및 오타 하이라이트</strong>의 3개 탭으로 상세 내용을 확인합니다.</li>
+        <li>상단의 <strong>[인쇄 / PDF]</strong> 버튼으로 검수 결과서를 A4 세로 양식으로 출력하거나 PDF 저장할 수 있으며, <strong>[전체 비우기]</strong>로 목록을 초기화합니다.</li>
+      </ul>
+    `
+  },
+  {
+    id: 'section-report-builder',
+    title: '측정보고서 작성',
+    icon: '📑',
+    reportCheckerOnly: true,
+    tags: ['측정보고서', '작성', '분포실태', '화학물질', '사용실태', '전회치', 'PDF', 'CMR', '특별관리물질', '측정보고서 관련'],
+    content: `
+      <div class="warn-box">🔒 <strong>전용 메뉴 안내</strong>: 메인 화면 상단 <strong>[측정보고서 관련]</strong> → <strong>[측정보고서 작성]</strong> 카드를 선택하여 진입합니다.</div>
+      <p>금회 측정계획 엑셀(MES), 사업장 화학물질 조사표 엑셀, 전회 보고서(PDF/TXT)를 대조하여 <strong>작업공정별 유해요인 분포실태</strong>와 <strong>공정별 유해화학물질 사용실태</strong>를 작성하는 도구입니다.</p>
+
+      <h4>⚙️ 기본 설정</h4>
+      <ul>
+        <li>상단 툴바에서 <strong>유해인자 DB 연동 상태</strong>를 확인하고, <code>기적(㎥)</code> 및 <code>월작업일</code> 기본값을 조정할 수 있습니다.</li>
+      </ul>
+
+      <h4>🗂️ 4단계 탭 구성</h4>
+      <ol>
+        <li><strong>1. 파일 업로드 &amp; 필터</strong>:
+          <ul>
+            <li><strong>STEP 1 (필수) · 금회 측정계획 엑셀</strong>: MES 36컬럼(<code>.xlsx</code>) 및 54컬럼(<code>.xls</code>)을 자동 인식하며, 공장명(건물) 및 제외할 공정 접두사를 선택 필터링할 수 있습니다.</li>
+            <li><strong>STEP 2 (선택/권장) · 사업장 화학물질 조사표 엑셀</strong>: 시트별 상이한 헤더 자동 인식 및 1제품 다성분 자동 병합을 지원하며, 필요 시 <code>컬럼 보정</code>으로 매핑을 수정할 수 있습니다.</li>
+            <li><strong>STEP 3 · 전회 보고서 (.pdf / K2B .txt)</strong>: 여러 파일을 동시에 올리고 <code>1순위 (기본/통합본)</code>, <code>2순위 (우선 덮어쓰기)</code>로 우선순위를 지정해 병합합니다.</li>
+          </ul>
+        </li>
+        <li><strong>2. 전회치 검수 (PDF/TXT)</strong>: PDF에서 추출된 공정명/유해인자의 오인식 줄을 직접 수정하거나 불필요한 안내 줄 체크를 해제하고, 필요 시 행을 추가합니다.</li>
+        <li><strong>3. 분포실태 비교 · 누락결정</strong>: 전회 vs 금회 비교 결과(신규·유지·누락)를 검토하고 <strong>[분포실태 엑셀(.xlsx)]</strong>, <strong>[분포실태 워드(.doc)]</strong>, <strong>[인쇄]</strong>로 내보냅니다.</li>
+        <li><strong>4. 화학물질 사용실태 &amp; 미측정/CMR</strong>: 특별관리물질(CMR) 미측정, 일반 미측정, 1% 미만 비대상, 단위 확인 항목을 자동 분류해 검토하고 <strong>[사용실태 보고서용(.doc)]</strong>으로 출력합니다.</li>
+      </ol>
     `
   },
   {

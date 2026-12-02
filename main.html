@@ -87,8 +87,6 @@
         };
 
         const MENU_ITEMS = [
-            { title: '측정결과보고서 검토', desc: '전산보고 XML ↔ 측정기록 오타·오류 대조', icon: 'clipboard-check', color: 'bg-cyan-600', path: 'report_checker.html', badge: 'NEW', mesModule: true, reportCheckerOnly: true },
-            { title: '측정보고서 작성', desc: '분포실태·화학물질 사용실태 대조 및 작성', icon: 'file-spreadsheet', color: 'bg-indigo-700', path: 'report_builder.html', badge: 'NEW', mesModule: true, reportCheckerOnly: true },
             { title: '측정기록 관리', desc: '보고서 작성 및 조회', icon: 'clipboard-list', color: 'bg-indigo-600', path: 'records.html' },
             { title: '사업장 관리', desc: '사업장 DB 등록/수정', icon: 'building-2', color: 'bg-emerald-600', path: 'companies.html' },
             { title: '측정계획관리', desc: '차기 측정 일정 수립', icon: 'calendar-clock', color: 'bg-blue-500', path: 'plan.html', id: 'plan' },
@@ -97,6 +95,11 @@
             { title: '일정 및 장비 관리', desc: '스케줄 및 장비 예약', icon: 'calendar-days', color: 'bg-orange-500', path: 'schedule.html' },
             { title: '유해인자 설정', desc: '유해인자 DB 및 채취·분석 기준', icon: 'flask-conical', color: 'bg-purple-600', path: 'hazard.html' },
             { title: '평가원 관리 및 설정', desc: '직원 권한 및 시스템 설정', icon: 'settings', color: 'bg-slate-700', path: 'settings.html', adminOnly: true },
+        ];
+
+        const REPORT_MENU_ITEMS = [
+            { title: '측정결과보고서 검토', desc: '전산보고 XML ↔ 측정기록 오타·오류 대조', icon: 'clipboard-check', color: 'bg-cyan-600', path: 'report_checker.html', badge: 'NEW', mesModule: true },
+            { title: '측정보고서 작성', desc: '분포실태·화학물질 사용실태 대조 및 작성', icon: 'file-spreadsheet', color: 'bg-indigo-700', path: 'report_builder.html', badge: 'NEW', mesModule: true },
         ];
 
         const ARCHIVED_MENU_ITEMS = [
@@ -112,6 +115,7 @@
             const [showModal, setShowModal] = useState(false);
             const [dontShowToday, setDontShowToday] = useState(false);
             const [showArchive, setShowArchive] = useState(false);
+            const [showReportModal, setShowReportModal] = useState(false);
 
             useEffect(() => {
                 const session = localStorage.getItem('kiwe_user');
@@ -136,7 +140,16 @@
                 } catch (err) {
                     console.error("Lucide Error:", err);
                 }
-            }, [user, showArchive]);
+            }, [user, showArchive, showReportModal]);
+
+            useEffect(() => {
+                if (!showReportModal) return;
+                const onKeyDown = (ev) => {
+                    if (ev.key === 'Escape') setShowReportModal(false);
+                };
+                window.addEventListener('keydown', onKeyDown);
+                return () => window.removeEventListener('keydown', onKeyDown);
+            }, [showReportModal]);
 
             const fetchPlanCount = async () => {
                 if (!supabase) return;
@@ -224,8 +237,52 @@
                 )
             ) : null;
 
+            const renderMenuCard = (item, idx) => e('div', {
+                key: item.path || idx,
+                onClick: () => handleMenuClick(item),
+                className: `bg-white p-6 rounded-3xl shadow-lg shadow-slate-200/50 hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer border group relative overflow-hidden ${item.mesModule ? 'border-teal-100 ring-1 ring-teal-100' : 'border-slate-100'}`
+            },
+                e('div', { className: `w-12 h-12 ${item.color} rounded-2xl flex items-center justify-center text-white mb-5 shadow-md group-hover:scale-110 transition-transform` },
+                    e('i', { 'data-lucide': item.icon, className: "w-7 h-7" })
+                ),
+                e('h3', { className: "text-base font-bold text-slate-800 mb-1.5 leading-tight" }, item.title),
+                e('p', { className: "text-slate-400 font-medium text-sm" }, item.desc),
+                item.id === 'plan' && e('div', { className: "absolute top-5 right-5 bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full text-xs font-black border border-blue-100" },
+                    `이번 달 예정: ${planCount}건`
+                ),
+                item.badge && !item.mesModule && e('div', { className: "absolute top-5 right-5 bg-purple-50 text-purple-600 px-2.5 py-1 rounded-full text-xs font-black border border-purple-200 animate-pulse" },
+                    item.badge
+                ),
+                item.mesModule && item.badge && e('div', { className: "absolute top-5 right-5 bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full text-xs font-black border border-teal-200 animate-pulse" },
+                    item.badge
+                )
+            );
+
+            const reportModalUI = (showReportModal && canViewReportChecker(user)) ? e('div', { className: "fixed inset-0 z-[100] flex items-center justify-center p-4" },
+                e('div', { className: "fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity", onClick: () => setShowReportModal(false) }),
+                e('div', { className: "relative bg-slate-50 rounded-3xl shadow-2xl max-w-2xl w-full p-7 border border-slate-200 flex flex-col gap-5 transform transition-all" },
+                    e('div', { className: "flex items-center justify-between gap-3" },
+                        e('div', null,
+                            e('h2', { className: "text-xl font-black text-slate-800 flex items-center gap-2" },
+                                e('i', { 'data-lucide': "file-check-2", className: "text-teal-600 w-6 h-6" }),
+                                "측정보고서 관련"
+                            ),
+                            e('p', { className: "text-slate-500 text-sm font-medium mt-1" }, "사용할 측정보고서 메뉴를 선택하세요.")
+                        ),
+                        e('button', {
+                            onClick: () => setShowReportModal(false),
+                            className: "p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-700 border border-slate-200 transition-colors",
+                            title: "닫기"
+                        }, e('i', { 'data-lucide': "x", className: "w-4 h-4" }))
+                    ),
+                    e('div', { className: "grid grid-cols-1 sm:grid-cols-2 gap-5" },
+                        REPORT_MENU_ITEMS.map((item, idx) => renderMenuCard(item, idx))
+                    )
+                )
+            ) : null;
+
             return e('div', { className: "max-w-6xl mx-auto p-8" },
-                e('header', { className: "flex justify-between items-center mb-12" },
+                e('header', { className: "flex justify-between items-center mb-12 gap-4" },
                     e('div', null,
                         e('h1', { className: "text-3xl font-black text-slate-800 flex items-center gap-2" },
                             e('i', { 'data-lucide': "activity", className: "text-blue-600 w-8 h-8" }),
@@ -233,7 +290,7 @@
                         ),
                         e('p', { className: "text-slate-500 mt-2 font-medium" }, "환영합니다, ", e('span', { className: "text-blue-600 font-bold" }, user.user_name), "님")
                     ),
-                    e('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+                    e('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' } },
                         e('a', {
                             href: 'https://kiwe-home.lsy1104.workers.dev',
                             target: '_blank',
@@ -242,6 +299,13 @@
                             style: { textDecoration: 'none' }
                         },
                             "🏢 홈페이지(정식 오픈)"
+                        ),
+                        canViewReportChecker(user) && e('button', {
+                            onClick: () => setShowReportModal(true),
+                            className: "bg-teal-50 px-4 py-2 rounded-xl text-teal-700 hover:bg-teal-100 font-bold shadow-sm border border-teal-200 transition-colors flex items-center gap-2 text-sm"
+                        },
+                            e('i', { 'data-lucide': "file-check-2", className: "w-4 h-4" }),
+                            "측정보고서 관련"
                         ),
                         e('a', { href: 'manual.html', className: "bg-white px-4 py-2 rounded-xl text-slate-500 hover:text-indigo-600 font-bold shadow-sm border border-slate-200 transition-colors flex items-center gap-2 text-sm", style: { textDecoration: 'none' } },
                             e('i', { 'data-lucide': "book-open", className: "w-4 h-4" }),
@@ -254,28 +318,7 @@
                     )
                 ),
                 e('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" },
-                    MENU_ITEMS.filter(item => !item.reportCheckerOnly || canViewReportChecker(user)).map((item, idx) =>
-                        e('div', {
-                            key: idx,
-                            onClick: () => handleMenuClick(item),
-                            className: `bg-white p-6 rounded-3xl shadow-lg shadow-slate-200/50 hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer border group relative overflow-hidden ${item.mesModule ? 'border-teal-100 ring-1 ring-teal-100' : 'border-slate-100'}`
-                        },
-                            e('div', { className: `w-12 h-12 ${item.color} rounded-2xl flex items-center justify-center text-white mb-5 shadow-md group-hover:scale-110 transition-transform` },
-                                e('i', { 'data-lucide': item.icon, className: "w-7 h-7" })
-                            ),
-                            e('h3', { className: "text-base font-bold text-slate-800 mb-1.5 leading-tight" }, item.title),
-                            e('p', { className: "text-slate-400 font-medium text-sm" }, item.desc),
-                            item.id === 'plan' && e('div', { className: "absolute top-5 right-5 bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full text-xs font-black border border-blue-100" },
-                                `이번 달 예정: ${planCount}건`
-                            ),
-                            item.badge && !item.mesModule && e('div', { className: "absolute top-5 right-5 bg-purple-50 text-purple-600 px-2.5 py-1 rounded-full text-xs font-black border border-purple-200 animate-pulse" },
-                                item.badge
-                            ),
-                            item.mesModule && item.badge && e('div', { className: "absolute top-5 right-5 bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full text-xs font-black border border-teal-200 animate-pulse" },
-                                item.badge
-                            )
-                        )
-                    )
+                    MENU_ITEMS.map((item, idx) => renderMenuCard(item, idx))
                 ),
                 e('div', { className: "mt-10" },
                     e('div', { className: "flex justify-center" },
@@ -306,7 +349,8 @@
                     )
                 ),
                 e('footer', { className: "mt-14 text-center text-slate-300 font-bold text-xs" }, "© 2026 KiWE Measurement System. Secure Workspace."),
-                modalUI
+                modalUI,
+                reportModalUI
             );
         }
 

@@ -17,7 +17,7 @@
   <!-- Supabase -->
   <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <!-- manual data -->
-  <script src="./js/manual_data.js?v=2.2.0"></script>
+  <script src="./js/manual_data.js?v=2.3.0"></script>
 
   <style>
     /* ─────────────────────────────────────
@@ -641,6 +641,32 @@
     document.getElementById('theme-toggle').textContent = isDark ? '☀️' : '🌙';
   }
 
+  // ─── User Permission & Visible Sections ─────────────────────────────
+  function canViewReportChecker() {
+    try {
+      const raw = localStorage.getItem('kiwe_user');
+      if (!raw) return false;
+      const u = JSON.parse(raw);
+      const name = String(u.user_name || '').trim();
+      const uid = String(u.user_id || '').trim().toLowerCase();
+      return name === '이승용' || uid === 'vip-001' || uid === 'vip-0001';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getVisibleSections() {
+    const allowReport = canViewReportChecker();
+    return (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : [])
+      .filter(sec => !sec.reportCheckerOnly || allowReport)
+      .map(sec => ({
+        ...sec,
+        content: (allowReport && sec.reportCheckerContent)
+          ? sec.content + sec.reportCheckerContent
+          : sec.content
+      }));
+  }
+
   // ─── Render sections ─────────────────────────────────────────────────
   function renderSections() {
     const container = document.getElementById('sections-container');
@@ -648,7 +674,7 @@
     container.innerHTML = '';
     nav.innerHTML = '';
 
-    MANUAL_SECTIONS.forEach(sec => {
+    getVisibleSections().forEach(sec => {
       // Card
       const card = document.createElement('section');
       card.className = 'section-card';
@@ -781,9 +807,10 @@
   let fuse = null;
 
   function initSearch() {
+    const visibleSections = getVisibleSections();
     // Fuse.js 퍼지 검색 (CDN 로드 성공 시)
-    if (typeof Fuse !== 'undefined' && typeof MANUAL_SECTIONS !== 'undefined') {
-      fuse = new Fuse(MANUAL_SECTIONS, {
+    if (typeof Fuse !== 'undefined' && visibleSections.length > 0) {
+      fuse = new Fuse(visibleSections, {
         keys: [
           { name: 'title', weight: 0.5 },
           { name: 'tags', weight: 0.3 },
@@ -809,7 +836,7 @@
   // 내장 Fallback 검색 (Fuse.js 없을 때)
   function fallbackSearch(query) {
     const q = query.toLowerCase();
-    return (MANUAL_SECTIONS || []).filter(sec =>
+    return getVisibleSections().filter(sec =>
       sec.title.toLowerCase().includes(q) ||
       (sec.tags || []).some(t => t.toLowerCase().includes(q)) ||
       sec.content.toLowerCase().includes(q)
