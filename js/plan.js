@@ -507,6 +507,7 @@ function PlanApp() {
                 let statusColor = 'bg-slate-100 text-slate-500';
                 let isComplete = false;
                 let isConfirmed = false;
+                let measDateLabel = '';
 
                 // Check "Complete": Is there a NEWER record in kiwe_records for this company matching this cycle/half?
                 const completionRecord = records.find(r => {
@@ -527,6 +528,13 @@ function PlanApp() {
                     status = '완료';
                     statusColor = 'bg-emerald-100 text-emerald-600';
                     isComplete = true;
+                    const sDate = completionRecord.start_date;
+                    const eDate = completionRecord.end_date;
+                    if (sDate && eDate && sDate !== eDate) {
+                        measDateLabel = `${sDate} ~ ${eDate}`;
+                    } else {
+                        measDateLabel = eDate || sDate || '';
+                    }
                 } else {
                     // Skip superseded plans: a newer measurement between rec.end_date and repDate
                     // already renewed ALL next measurement dates strictly past repDate
@@ -550,7 +558,7 @@ function PlanApp() {
                     if (isSuperseded) return;
 
                     // Check "Confirmed": Only schedules with activity_type === '정기측정' count as confirmed
-                    const confirmedSchedule = schedules.find(s => {
+                    const confirmedSchedules = schedules.filter(s => {
                         if (String(s.activity_type || '').trim() !== '정기측정') return false;
                         if (!isSameCompany(s, rec)) return false;
                         const sMeta = parseYMD(s.sche_date);
@@ -562,10 +570,14 @@ function PlanApp() {
                         return false;
                     });
 
-                    if (confirmedSchedule) {
+                    if (confirmedSchedules.length > 0) {
                         status = '확정';
                         statusColor = 'bg-blue-100 text-blue-600';
                         isConfirmed = true;
+                        const uniqueScheDates = Array.from(
+                            new Set(confirmedSchedules.map(s => s.sche_date).filter(Boolean))
+                        ).sort();
+                        measDateLabel = uniqueScheDates.join(', ');
                     } else {
                         if (repDate < todayStr) {
                             status = '지연';
@@ -590,7 +602,8 @@ function PlanApp() {
                     plan_status: status,
                     status_color: statusColor,
                     is_complete: isComplete,
-                    is_confirmed: isConfirmed
+                    is_confirmed: isConfirmed,
+                    meas_date_label: measDateLabel
                 });
             });
         });
@@ -735,8 +748,9 @@ function PlanApp() {
         const excelData = filteredRecords.map((rec, idx) => {
             const row = { 'No': idx + 1 };
             
-            // 상태 컬럼은 항상 포함 시도
+            // 상태 컬럼과 측정일자 컬럼을 분리하여 포함
             row['상태'] = rec.plan_status;
+            row['측정일자'] = rec.meas_date_label || '-';
 
             // 체크된 컬럼만 엑셀에 포함
             visibleColumns.forEach(cid => {
@@ -937,9 +951,12 @@ function PlanApp() {
                                     visibleColumns.includes('office_name') && e('td', { className: "p-3 text-xs font-bold text-slate-600" }, rec.office_name),
 
                                     visibleColumns.includes('com_name') && e('td', { className: "p-3 text-sm font-black text-slate-800" },
-                                        e('div', { className: "flex items-center gap-2" },
+                                        e('div', { className: "flex items-center gap-2 flex-wrap" },
                                             rec.com_name,
-                                            e('span', { className: `px-1.5 py-0.5 rounded text-[10px] font-bold ${rec.status_color}` }, rec.plan_status)
+                                            e('span', { className: `px-1.5 py-0.5 rounded text-[10px] font-bold ${rec.status_color}` }, rec.plan_status),
+                                            (rec.is_complete || rec.is_confirmed) && rec.meas_date_label && e('span', {
+                                                className: `text-[11px] font-mono font-bold ${rec.is_complete ? 'text-emerald-600' : 'text-blue-600'}`
+                                            }, rec.meas_date_label)
                                         )
                                     ),
 
@@ -981,8 +998,14 @@ function PlanApp() {
                                             onClick: () => openScheduleModal(rec),
                                             className: "px-3 py-1.5 bg-white text-indigo-600 border border-indigo-200 rounded-lg text-xs font-black hover:bg-indigo-600 hover:text-white transition-all shadow-sm whitespace-nowrap"
                                         }, "일정등록") :
-                                            rec.is_confirmed ? e('span', { className: "text-[10px] font-bold text-blue-500" }, "일정확정됨") :
-                                                e('span', { className: "text-[10px] font-bold text-emerald-500" }, "측정완료")
+                                            rec.is_confirmed ? e('div', { className: "flex flex-col items-center leading-tight" },
+                                                e('span', { className: "text-[10px] font-bold text-blue-500" }, "일정확정됨"),
+                                                rec.meas_date_label && e('span', { className: "text-[10px] font-mono font-bold text-blue-600 mt-0.5 whitespace-nowrap" }, rec.meas_date_label)
+                                            ) :
+                                                e('div', { className: "flex flex-col items-center leading-tight" },
+                                                    e('span', { className: "text-[10px] font-bold text-emerald-500" }, "측정완료"),
+                                                    rec.meas_date_label && e('span', { className: "text-[10px] font-mono font-bold text-emerald-600 mt-0.5 whitespace-nowrap" }, rec.meas_date_label)
+                                                )
                                     )
                                 );
                             })
