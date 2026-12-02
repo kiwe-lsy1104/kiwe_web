@@ -549,8 +549,9 @@ function PlanApp() {
 
                     if (isSuperseded) return;
 
-                    // Check "Confirmed": Is there a Schedule after base record's end_date?
+                    // Check "Confirmed": Only schedules with activity_type === '정기측정' count as confirmed
                     const confirmedSchedule = schedules.find(s => {
+                        if (String(s.activity_type || '').trim() !== '정기측정') return false;
                         if (!isSameCompany(s, rec)) return false;
                         const sMeta = parseYMD(s.sche_date);
                         if (!sMeta) return false;
