@@ -391,6 +391,25 @@ function PlanApp() {
         if (window.lucide) window.lucide.createIcons();
     }, [processedPlans, isModalOpen, visibleColumns, filterStatus]);
 
+    const fetchAllRecords = async () => {
+        const PAGE_SIZE = 1000;
+        let all = [];
+        let from = 0;
+        while (true) {
+            const { data, error } = await supabase
+                .from('kiwe_records')
+                .select('*')
+                .order('end_date', { ascending: false })
+                .range(from, from + PAGE_SIZE - 1);
+            if (error) throw error;
+            if (!data || data.length === 0) break;
+            all = all.concat(data);
+            if (data.length < PAGE_SIZE) break;
+            from += PAGE_SIZE;
+        }
+        return all;
+    };
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -398,19 +417,18 @@ function PlanApp() {
             oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
             const scheFromDate = `${oneYearAgo.getFullYear()}-${String(oneYearAgo.getMonth() + 1).padStart(2, '0')}-${String(oneYearAgo.getDate()).padStart(2, '0')}`;
 
-            const [resRecords, resCompanies, resSchedules, resUsers, resEquip] = await Promise.all([
-                supabase.from('kiwe_records').select('*').order('end_date', { ascending: false }),
+            const [recordsData, resCompanies, resSchedules, resUsers, resEquip] = await Promise.all([
+                fetchAllRecords(),
                 supabase.from('kiwe_companies').select('com_id, com_name, manage_status'),
                 supabase.from('kiwe_schedule').select('*').gte('sche_date', scheFromDate),
                 supabase.from('kiwe_users').select('user_name, user_id').order('user_name'),
                 supabase.from('kiwe_equipments').select('*').order('eq_name')
             ]);
 
-            if (resRecords.error) throw resRecords.error;
             if (resCompanies.error) throw resCompanies.error;
 
             setRawData({
-                records: resRecords.data || [],
+                records: recordsData || [],
                 companies: resCompanies.data || [],
                 schedules: resSchedules.data || [],
                 users: resUsers.data || [],
@@ -510,6 +528,27 @@ function PlanApp() {
                     statusColor = 'bg-emerald-100 text-emerald-600';
                     isComplete = true;
                 } else {
+                    // Skip superseded plans: a newer measurement between rec.end_date and repDate
+                    // already renewed ALL next measurement dates strictly past repDate
+                    // (e.g., 2025-09-18 -> 2026-09-17 superseded by 2026-04-10 12-month -> 2027-04-09).
+                    const isSuperseded = records.some(r => {
+                        if (r.id === rec.id) return false;
+                        if (!isSameCompany(r, rec)) return false;
+
+                        const rEndMeta = parseYMD(r.end_date);
+                        if (!rEndMeta) return false;
+                        if (recEndMeta && rEndMeta.time <= recEndMeta.time) return false;
+                        if (rEndMeta.time > repMeta.time) return false;
+
+                        const rNextTimes = [r.next_noise_date, r.next_excl_date]
+                            .map(parseYMD)
+                            .filter(Boolean)
+                            .map(m => m.time);
+                        return rNextTimes.length > 0 && Math.min(...rNextTimes) > repMeta.time;
+                    });
+
+                    if (isSuperseded) return;
+
                     // Check "Confirmed": Is there a Schedule after base record's end_date?
                     const confirmedSchedule = schedules.find(s => {
                         if (!isSameCompany(s, rec)) return false;
