@@ -12,6 +12,67 @@ import {
 const e = React.createElement;
 
 // ==========================================
+// Plan Calculation & Filter Helpers
+// ==========================================
+
+const normalizeComName = (name) => String(name || '').replace(/\(주\)|㈜|\s/g, '').trim();
+
+const isSameCompany = (a, b) => {
+    if (a?.com_id && b?.com_id) return String(a.com_id) === String(b.com_id);
+    const na = normalizeComName(a?.com_name);
+    const nb = normalizeComName(b?.com_name);
+    return na !== '' && na === nb;
+};
+
+const getCompanyKey = (rec) => (
+    rec?.com_id ? `id:${rec.com_id}` : `name:${normalizeComName(rec?.com_name)}`
+);
+
+const parseYMD = (dateStr) => {
+    if (!dateStr || typeof dateStr !== 'string') return null;
+    const match = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (!year || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const half = month <= 6 ? '상반기' : '하반기';
+    return {
+        year: String(year),
+        month: String(month),
+        day: String(day),
+        half,
+        halfKey: `${year}-${half}`,
+        time: Date.UTC(year, month - 1, day)
+    };
+};
+
+const getLocalTodayStr = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+const STATUS_FILTER_OPTIONS = [
+    { value: '전체', label: '전체 상태' },
+    { value: '미완료', label: '측정 필요 (예정·지연)' },
+    { value: '완료및확정', label: '완료 + 확정' },
+    { value: '완료제외', label: '미측정 전체 (완료 제외)' },
+    { value: '완료', label: '완료만' },
+    { value: '확정', label: '확정만' },
+    { value: '예정', label: '예정·임박만' },
+    { value: '지연', label: '지연만' },
+];
+
+const matchesStatusFilter = (planStatus, filterStatus) => {
+    if (filterStatus === '전체') return true;
+    if (filterStatus === '미완료') return planStatus === '예정' || planStatus === '임박' || planStatus === '지연';
+    if (filterStatus === '완료및확정') return planStatus === '완료' || planStatus === '확정';
+    if (filterStatus === '완료제외') return planStatus !== '완료';
+    if (filterStatus === '예정') return planStatus === '예정' || planStatus === '임박';
+    return planStatus === filterStatus;
+};
+
+// ==========================================
 // Utility Components
 // ==========================================
 
@@ -333,10 +394,14 @@ function PlanApp() {
     const fetchData = async () => {
         setLoading(true);
         try {
+            const oneYearAgo = new Date();
+            oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+            const scheFromDate = `${oneYearAgo.getFullYear()}-${String(oneYearAgo.getMonth() + 1).padStart(2, '0')}-${String(oneYearAgo.getDate()).padStart(2, '0')}`;
+
             const [resRecords, resCompanies, resSchedules, resUsers, resEquip] = await Promise.all([
                 supabase.from('kiwe_records').select('*').order('end_date', { ascending: false }),
                 supabase.from('kiwe_companies').select('com_id, com_name, manage_status'),
-                supabase.from('kiwe_schedule').select('*').gte('sche_date', new Date(new Date().setFullYear(new Date().getFullYear() - 1)).toISOString()), // Fetch last 1 year+
+                supabase.from('kiwe_schedule').select('*').gte('sche_date', scheFromDate),
                 supabase.from('kiwe_users').select('user_name, user_id').order('user_name'),
                 supabase.from('kiwe_equipments').select('*').order('eq_name')
             ]);
@@ -368,128 +433,143 @@ function PlanApp() {
 
     const processPlans = () => {
         const { records, companies, schedules } = rawData;
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = getLocalTodayStr();
+        const todayMeta = parseYMD(todayStr);
+        const DAY_MS = 1000 * 60 * 60 * 24;
 
         // 1. Identification of Active Companies
         // Key: com_id (or com_name fallback), Value: manage_status
         const companyStatusMap = {};
-        const activeCompanyNames = new Set();
+        const companyNameStatusMap = {};
         companies.forEach(c => {
-            companyStatusMap[c.com_id] = c.manage_status;
-            if (c.manage_status !== '관리중지') {
-                activeCompanyNames.add(c.com_name.replace(/\(주\)|㈜|\s/g, ''));
-            }
+            if (c.com_id) companyStatusMap[c.com_id] = c.manage_status;
+            const norm = normalizeComName(c.com_name);
+            if (norm) companyNameStatusMap[norm] = c.manage_status;
         });
 
-        // 3. Process Records to generate "Plans"
-        // We iterate records. Each record generates a "Plan" for the NEXT cycle.
-        const plans = records.map(rec => {
+        // 2. Process Records to generate "Plans" (grouped per record & half-year)
+        // Each record generates next-cycle plan(s) for distinct half-years (e.g., 6-month noise + 12-month excl).
+        const plans = [];
+
+        records.forEach(rec => {
             // Filter Suspended Companies
             let isSuspended = false;
-            // Only strictly exclude if found as '관리중지'. If not found, assume Normal (Legacy)
             if (rec.com_id && companyStatusMap[rec.com_id]) {
                 if (companyStatusMap[rec.com_id] === '관리중지') isSuspended = true;
             } else {
-                // Fallback to name match
-                const normName = rec.com_name.replace(/\(주\)|㈜|\s/g, '');
-                const comp = companies.find(c => c.com_name.replace(/\(주\)|㈜|\s/g, '') === normName);
-                if (comp && comp.manage_status === '관리중지') isSuspended = true;
+                const normName = normalizeComName(rec.com_name);
+                if (normName && companyNameStatusMap[normName] === '관리중지') isSuspended = true;
             }
+            if (isSuspended) return;
 
-            if (isSuspended) return null;
+            const candidateDates = [rec.next_noise_date, rec.next_excl_date]
+                .filter(Boolean)
+                .map(d => ({ raw: d, meta: parseYMD(d) }))
+                .filter(x => x.meta)
+                .sort((a, b) => a.meta.time - b.meta.time);
 
-            // Calculate Dates
-            const dates = [];
-            if (rec.next_noise_date) dates.push(rec.next_noise_date);
-            if (rec.next_excl_date) dates.push(rec.next_excl_date);
-            dates.sort();
+            if (candidateDates.length === 0) return;
 
-            let repDate = null;
-            const futureDates = dates.filter(d => d >= todayStr);
-            if (futureDates.length > 0) repDate = futureDates[0];
-            else if (dates.length > 0) repDate = dates[0]; // All past
-
-            if (!repDate) return null; // No plan
-
-            // Determine Status
-            let status = '예정'; // Default
-            let statusColor = 'bg-slate-100 text-slate-500'; // Gray
-            let isComplete = false;
-            let isConfirmed = false;
-
-            const repD = new Date(repDate);
-
-            // Check "Complete": Is there a NEWER record for this company with end_date close to repDate?
-            const completionRecord = records.find(r => {
-                if (r.id === rec.id) return false; // Self
-                const normalize = (n) => n.replace(/\(주\)|㈜|\s/g, '');
-                if (normalize(r.com_name) !== normalize(rec.com_name)) return false;
-
-                // We use end_date to guess.
-                const rEnd = new Date(r.end_date);
-                if (Math.abs(rEnd - repD) < 1000 * 60 * 60 * 24 * 60) return true; // Within 60 days
-                return false;
+            // Keep earliest planned date per half-year on this record
+            const perHalfDates = [];
+            const seenRecordHalves = new Set();
+            candidateDates.forEach(item => {
+                if (!seenRecordHalves.has(item.meta.halfKey)) {
+                    seenRecordHalves.add(item.meta.halfKey);
+                    perHalfDates.push(item);
+                }
             });
 
-            if (completionRecord) {
-                status = '완료';
-                statusColor = 'bg-emerald-100 text-emerald-600';
-                isComplete = true;
-            } else {
-                // Check "Confirmed": Is there a Schedule?
-                const confirmedSchedule = schedules.find(s => {
-                    const normalize = (n) => n.replace(/\(주\)|㈜|\s/g, '');
-                    if (normalize(s.com_name) !== normalize(rec.com_name)) return false;
+            const recEndMeta = parseYMD(rec.end_date);
+            const repInspector = (rec.inspector || '').split(',')[0].trim();
+            const comKey = getCompanyKey(rec);
 
-                    const sDate = new Date(s.sche_date);
-                    // Match if schedule is within +/- 45 days
-                    if (Math.abs(sDate - repD) < 1000 * 60 * 60 * 24 * 45) return true;
+            perHalfDates.forEach(({ raw: repDate, meta: repMeta }) => {
+                let status = '예정';
+                let statusColor = 'bg-slate-100 text-slate-500';
+                let isComplete = false;
+                let isConfirmed = false;
+
+                // Check "Complete": Is there a NEWER record in kiwe_records for this company matching this cycle/half?
+                const completionRecord = records.find(r => {
+                    if (r.id === rec.id) return false;
+                    if (!isSameCompany(r, rec)) return false;
+
+                    const rEndMeta = parseYMD(r.end_date);
+                    if (!rEndMeta) return false;
+                    if (recEndMeta && rEndMeta.time <= recEndMeta.time) return false;
+
+                    if (rEndMeta.halfKey === repMeta.halfKey) return true;
+                    if (r.target_year && r.half_year && `${r.target_year}-${r.half_year}` === repMeta.halfKey) return true;
+                    if (Math.abs(rEndMeta.time - repMeta.time) <= 90 * DAY_MS) return true;
                     return false;
                 });
 
-                if (confirmedSchedule) {
-                    status = '확정';
-                    statusColor = 'bg-blue-100 text-blue-600';
-                    isConfirmed = true;
+                if (completionRecord) {
+                    status = '완료';
+                    statusColor = 'bg-emerald-100 text-emerald-600';
+                    isComplete = true;
                 } else {
-                    // Overdue vs Scheduled
-                    if (repDate < todayStr) {
-                        status = '지연';
-                        statusColor = 'bg-red-100 text-red-600';
-                    } else if ((new Date(repDate) - new Date(todayStr)) / (1000 * 60 * 60 * 24) <= 7) {
-                        status = '임박';
-                        statusColor = 'bg-amber-100 text-amber-600';
+                    // Check "Confirmed": Is there a Schedule after base record's end_date?
+                    const confirmedSchedule = schedules.find(s => {
+                        if (!isSameCompany(s, rec)) return false;
+                        const sMeta = parseYMD(s.sche_date);
+                        if (!sMeta) return false;
+                        if (recEndMeta && sMeta.time <= recEndMeta.time) return false;
+
+                        if (Math.abs(sMeta.time - repMeta.time) <= 45 * DAY_MS) return true;
+                        if (sMeta.halfKey === repMeta.halfKey) return true;
+                        return false;
+                    });
+
+                    if (confirmedSchedule) {
+                        status = '확정';
+                        statusColor = 'bg-blue-100 text-blue-600';
+                        isConfirmed = true;
                     } else {
-                        status = '예정';
-                        statusColor = 'bg-slate-100 text-slate-500';
+                        if (repDate < todayStr) {
+                            status = '지연';
+                            statusColor = 'bg-red-100 text-red-600';
+                        } else if ((repMeta.time - todayMeta.time) / DAY_MS <= 7) {
+                            status = '임박';
+                            statusColor = 'bg-amber-100 text-amber-600';
+                        } else {
+                            status = '예정';
+                            statusColor = 'bg-slate-100 text-slate-500';
+                        }
                     }
                 }
-            }
 
-            // Representative Inspector (First name only)
-            const repInspector = (rec.inspector || '').split(',')[0].trim();
+                plans.push({
+                    ...rec,
+                    plan_key: `${rec.id}-${repMeta.halfKey}`,
+                    company_key: comKey,
+                    rep_date: repDate,
+                    rep_meta: repMeta,
+                    rep_inspector: repInspector,
+                    plan_status: status,
+                    status_color: statusColor,
+                    is_complete: isComplete,
+                    is_confirmed: isConfirmed
+                });
+            });
+        });
 
-            return {
-                ...rec, // Base record (Previous cycle)
-                rep_date: repDate,
-                rep_inspector: repInspector,
-                plan_status: status,
-                status_color: statusColor,
-                is_complete: isComplete,
-                is_confirmed: isConfirmed
-            };
-
-        }).filter(Boolean); // Remove nulls (suspended/no date)
-
-        // Deduplication to pick LATEST plan only
+        // 3. Deduplicate per (company, half-year), keeping the latest plan in that half-year
         const uniquePlans = [];
-        const seenCom = new Set();
-        // Sort by rep_date desc first to pick latest
-        plans.sort((a, b) => new Date(b.rep_date) - new Date(a.rep_date));
+        const seenComHalf = new Set();
+        plans.sort((a, b) => {
+            const diffRep = b.rep_meta.time - a.rep_meta.time;
+            if (diffRep !== 0) return diffRep;
+            const aEnd = parseYMD(a.end_date)?.time || 0;
+            const bEnd = parseYMD(b.end_date)?.time || 0;
+            return bEnd - aEnd;
+        });
 
         for (const p of plans) {
-            if (!seenCom.has(p.com_name)) {
-                seenCom.add(p.com_name);
+            const dedupKey = `${p.company_key}::${p.rep_meta.halfKey}`;
+            if (!seenComHalf.has(dedupKey)) {
+                seenComHalf.add(dedupKey);
                 uniquePlans.push(p);
             }
         }
@@ -509,35 +589,67 @@ function PlanApp() {
         saveSettings(nextRows);
     };
 
-    // Filter Logic
-    const filteredRecords = useMemo(() => {
-        return processedPlans.filter(rec => {
-            const d = new Date(rec.rep_date);
-            const y = String(d.getFullYear());
-            const m = String(d.getMonth() + 1);
+    // Period & Inspector Filter (before status filter, so status summary counts stay accurate)
+    const periodFilteredPlans = useMemo(() => {
+        const matched = processedPlans.filter(rec => {
+            const meta = rec.rep_meta || parseYMD(rec.rep_date);
+            if (!meta) return false;
 
-            if (filterYear !== '전체' && y !== filterYear) return false;
-
-            if (filterHalf !== '전체') {
-                const isFirstHalf = d.getMonth() < 6;
-                if (filterHalf === '상반기' && !isFirstHalf) return false;
-                if (filterHalf === '하반기' && isFirstHalf) return false;
-            }
-
-            if (filterMonth !== '전체' && m !== filterMonth) return false;
-
+            if (filterYear !== '전체' && meta.year !== filterYear) return false;
+            if (filterHalf !== '전체' && meta.half !== filterHalf) return false;
+            if (filterMonth !== '전체' && meta.month !== filterMonth) return false;
             if (filterInspector !== '전체' && rec.rep_inspector !== filterInspector) return false;
 
-            if (filterStatus !== '전체') {
-                // Mapping complex statuses to filter categories
-                // '예정' includes '임박'
-                if (filterStatus === '예정' && (rec.plan_status === '예정' || rec.plan_status === '임박')) return true;
-                if (rec.plan_status !== filterStatus && filterStatus !== '예정') return false;
-            }
-
             return true;
-        }).sort((a, b) => new Date(a.rep_date) - new Date(b.rep_date));
-    }, [processedPlans, filterYear, filterHalf, filterMonth, filterInspector, filterStatus]);
+        });
+
+        // When viewing all years/halves/months together, show 1 latest plan per company
+        if (filterYear === '전체' && filterHalf === '전체' && filterMonth === '전체') {
+            const latestByCompany = [];
+            const seen = new Set();
+            for (const rec of matched) {
+                if (!seen.has(rec.company_key)) {
+                    seen.add(rec.company_key);
+                    latestByCompany.push(rec);
+                }
+            }
+            return latestByCompany;
+        }
+
+        return matched;
+    }, [processedPlans, filterYear, filterHalf, filterMonth, filterInspector]);
+
+    const statusCounts = useMemo(() => {
+        const counts = {
+            all: periodFilteredPlans.length,
+            needAction: 0,      // 예정, 임박, 지연
+            doneOrConfirmed: 0, // 완료, 확정
+            notCompleted: 0,    // 완료 제외 (예정, 임박, 지연, 확정)
+            completed: 0,
+            confirmed: 0,
+            scheduled: 0,
+            overdue: 0,
+        };
+        periodFilteredPlans.forEach(rec => {
+            const s = rec.plan_status;
+            if (s === '완료') counts.completed++;
+            else if (s === '확정') counts.confirmed++;
+            else if (s === '지연') counts.overdue++;
+            else counts.scheduled++;
+
+            if (matchesStatusFilter(s, '미완료')) counts.needAction++;
+            if (matchesStatusFilter(s, '완료및확정')) counts.doneOrConfirmed++;
+            if (matchesStatusFilter(s, '완료제외')) counts.notCompleted++;
+        });
+        return counts;
+    }, [periodFilteredPlans]);
+
+    // Filter Logic
+    const filteredRecords = useMemo(() => {
+        return periodFilteredPlans
+            .filter(rec => matchesStatusFilter(rec.plan_status, filterStatus))
+            .sort((a, b) => (a.rep_meta?.time || 0) - (b.rep_meta?.time || 0));
+    }, [periodFilteredPlans, filterStatus]);
 
     // Modal Logic
     const openScheduleModal = (rec) => {
@@ -655,15 +767,15 @@ function PlanApp() {
             e('div', { className: "flex flex-wrap gap-3 items-center" },
                 e('div', { className: "flex items-center gap-2 bg-slate-50 p-1 rounded-lg border border-slate-200" },
                     e(Filter, { size: 16, className: "text-slate-400 ml-2" }),
-                    e('select', { value: filterYear, onChange: e => setFilterYear(e.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
-                        ['전체', '2024', '2025', '2026', '2027'].map(y => e('option', { key: y, value: y }, y + '년'))
+                    e('select', { value: filterYear, onChange: ev => setFilterYear(ev.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
+                        ['전체', '2024', '2025', '2026', '2027'].map(y => e('option', { key: y, value: y }, y === '전체' ? '전체 연도' : y + '년'))
                     ),
                     e('div', { className: "w-px h-4 bg-slate-300" }),
-                    e('select', { value: filterHalf, onChange: e => setFilterHalf(e.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
-                        ['전체', '상반기', '하반기'].map(h => e('option', { key: h, value: h }, h))
+                    e('select', { value: filterHalf, onChange: ev => setFilterHalf(ev.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
+                        ['전체', '상반기', '하반기'].map(h => e('option', { key: h, value: h }, h === '전체' ? '전체 반기' : h))
                     ),
                     e('div', { className: "w-px h-4 bg-slate-300" }),
-                    e('select', { value: filterMonth, onChange: e => setFilterMonth(e.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
+                    e('select', { value: filterMonth, onChange: ev => setFilterMonth(ev.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1" },
                         ['전체', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(m =>
                             e('option', { key: m, value: m }, m === '전체' ? '전체 월' : `${m}월`)
                         )
@@ -671,19 +783,70 @@ function PlanApp() {
                 ),
                 e('div', { className: "flex items-center gap-2 bg-slate-50 p-1.5 rounded-lg border border-slate-200" },
                     e(AlertCircle, { size: 16, className: "text-slate-400 ml-1" }),
-                    e('select', { value: filterStatus, onChange: e => setFilterStatus(e.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1 min-w-[80px]" },
-                        ['전체', '예정', '확정', '완료', '지연'].map(s => e('option', { key: s, value: s }, s))
+                    e('select', { value: filterStatus, onChange: ev => setFilterStatus(ev.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1 min-w-[140px]" },
+                        STATUS_FILTER_OPTIONS.map(opt => e('option', { key: opt.value, value: opt.value }, opt.label))
                     )
                 ),
                 e('div', { className: "flex items-center gap-2 bg-slate-50 p-1.5 rounded-lg border border-slate-200" },
                     e(User, { size: 16, className: "text-slate-400 ml-1" }),
-                    e('select', { value: filterInspector, onChange: e => setFilterInspector(e.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1 min-w-[100px]" },
+                    e('select', { value: filterInspector, onChange: ev => setFilterInspector(ev.target.value), className: "bg-transparent font-bold text-slate-700 outline-none text-sm p-1 min-w-[100px]" },
                         e('option', { value: "전체" }, "전체 측정자"),
                         rawData.users.map(u => e('option', { key: u.user_id, value: u.user_name }, u.user_name))
                     )
                 ),
                 e('div', { className: "ml-auto text-xs font-bold text-slate-400" },
                     `검색 결과: ${filteredRecords.length}건`
+                )
+            ),
+            // Quick Status Summary & Group Filter Pills
+            e('div', { className: "flex flex-wrap items-center gap-2" },
+                [
+                    {
+                        key: '전체',
+                        label: '전체',
+                        count: statusCounts.all,
+                        activeCls: 'bg-slate-800 text-white border-slate-800',
+                        idleCls: 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    },
+                    {
+                        key: '미완료',
+                        label: '측정 필요 (예정·지연)',
+                        count: statusCounts.needAction,
+                        activeCls: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+                        idleCls: statusCounts.needAction > 0
+                            ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                            : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                    },
+                    {
+                        key: '완료및확정',
+                        label: '완료 + 확정',
+                        count: statusCounts.doneOrConfirmed,
+                        activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+                        idleCls: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                    },
+                    {
+                        key: '완료제외',
+                        label: '미측정 전체 (완료 제외)',
+                        count: statusCounts.notCompleted,
+                        activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm',
+                        idleCls: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                    },
+                ].map(pill =>
+                    e('button', {
+                        key: pill.key,
+                        type: 'button',
+                        onClick: () => setFilterStatus(pill.key),
+                        className: `px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 ${filterStatus === pill.key ? pill.activeCls : pill.idleCls}`
+                    },
+                        pill.label,
+                        e('span', { className: `px-1.5 py-0.5 rounded-full text-[10px] font-black ${filterStatus === pill.key ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'}` },
+                            `${pill.count}건`
+                        )
+                    )
+                ),
+                e('div', { className: "text-[11px] font-bold text-slate-400 ml-auto hidden md:flex items-center gap-3" },
+                    e('span', null, `완료 ${statusCounts.completed} · 확정 ${statusCounts.confirmed}`),
+                    e('span', null, `예정·임박 ${statusCounts.scheduled} · 지연 ${statusCounts.overdue}`)
                 )
             ),
             // Column Selector
@@ -725,10 +888,10 @@ function PlanApp() {
                     )
                 ),
                 e('tbody', { className: "divide-y divide-slate-100" },
-                    loading ? e('tr', null, e('td', { colSpan: "9", className: "p-10 text-center text-slate-400 font-bold" }, "데이터 로딩 중...")) :
-                        filteredRecords.length === 0 ? e('tr', null, e('td', { colSpan: "9", className: "p-10 text-center text-slate-400 font-bold" }, "검색 결과가 없습니다.")) :
+                    loading ? e('tr', null, e('td', { colSpan: String(visibleColumns.length + 2), className: "p-10 text-center text-slate-400 font-bold" }, "데이터 로딩 중...")) :
+                        filteredRecords.length === 0 ? e('tr', null, e('td', { colSpan: String(visibleColumns.length + 2), className: "p-10 text-center text-slate-400 font-bold" }, "검색 결과가 없습니다.")) :
                             filteredRecords.map((rec, idx) => {
-                                return e('tr', { key: rec.id, className: "hover:bg-slate-50 transition-colors group" },
+                                return e('tr', { key: rec.plan_key || `${rec.id}-${rec.rep_date}`, className: "hover:bg-slate-50 transition-colors group" },
                                     e('td', { className: "p-3 text-xs font-bold text-slate-400 text-center" }, idx + 1),
 
                                     visibleColumns.includes('office_name') && e('td', { className: "p-3 text-xs font-bold text-slate-600" }, rec.office_name),
