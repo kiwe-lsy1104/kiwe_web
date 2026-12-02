@@ -21,7 +21,7 @@ import {
     mergePreviousReports,
     buildDistributionComparison,
     buildChemicalReportRows,
-} from './report_builder_parsers.js?v=20261202_01';
+} from './report_builder_parsers.js?v=20261202_02';
 
 const e = React.createElement;
 
@@ -187,12 +187,14 @@ function ReportBuilderApp() {
             const updatedIngredients = row.analyzedIngredients.map((ing, idx) => {
                 const reasonOv = ingReasonOverrides[`${row.id}::${idx}`];
                 if (!reasonOv) return ing;
+                const isSpecial = Boolean(ing.isCmr || ing.isPermissible);
                 return {
                     ...ing,
                     excludeReason: reasonOv,
-                    statusCategory: reasonOv === '측정' ? '측정' : (ing.isCmr && reasonOv === '확인/측정재요청 필요' ? '특별관리물질 미측정' : '미측정'),
+                    statusCategory: reasonOv === '측정' ? '측정' : (isSpecial && reasonOv === '확인/측정재요청 필요' ? '특별관리/허가대상 미측정' : '미측정'),
                     measured: reasonOv === '측정' ? true : ing.measured,
-                    cmrAlert: ing.isCmr && reasonOv !== '측정' && !ing.isUnder1Pct,
+                    cmrAlert: isSpecial && reasonOv !== '측정' && !ing.isUnder1Pct,
+                    legalViolationAlert: reasonOv === '확인/측정재요청 필요' && !ing.isUnder1Pct,
                 };
             });
 
@@ -200,6 +202,7 @@ function ReportBuilderApp() {
             const autoRemarks = [];
             let hasCmrMissing = false;
             let hasUnmeasuredLegal = false;
+            let hasLegalViolation = false;
             updatedIngredients.forEach((ing) => {
                 if (!ing.isLegalTarget || ing.isUnder1Pct) return;
                 const displayName = ing.legalName || ing.name;
@@ -208,7 +211,8 @@ function ReportBuilderApp() {
                 } else {
                     hasUnmeasuredLegal = true;
                     if (ing.cmrAlert) hasCmrMissing = true;
-                    autoRemarks.push(`${displayName}/${ing.excludeReason || '단시간 작업'}`);
+                    if (ing.legalViolationAlert) hasLegalViolation = true;
+                    autoRemarks.push(`${displayName}/${ing.excludeReason || '확인/측정재요청 필요'}`);
                 }
             });
 
@@ -226,6 +230,7 @@ function ReportBuilderApp() {
                 finalRemark: ov.customRemark !== undefined ? ov.customRemark : autoRemark,
                 hasCmrMissing,
                 hasUnmeasuredLegal,
+                hasLegalViolation,
             };
         });
     }, [extractedProducts, measProcesses, manualProcLinks, ingReasonOverrides, prodOverrides, roomVolume, workDaysDefault]);
@@ -472,10 +477,10 @@ function ReportBuilderApp() {
         const rowsHtml = targets.map((r, idx) => {
             const missingIngs = r.analyzedIngredients
                 .filter((i) => i.isLegalTarget && !i.isUnder1Pct && !i.measured)
-                .map((i) => `${i.legalName || i.name} (${i.casNo || '-'})${i.isCmr ? ' [특별관리물질]' : ''} — ${i.excludeReason} [${i.allowRes.formulaNote}]`)
+                .map((i) => `${i.legalName || i.name} (${i.casNo || '-'})${i.isCmr ? ' [특별관리물질]' : ''}${i.isPermissible ? ' [허가대상]' : ''} — ${i.excludeReason} [${i.legalBasisNote || i.allowRes.formulaNote}]`)
                 .join('<br/>');
             return `
-            <tr class="${r.hasCmrMissing ? 'warn' : ''}">
+            <tr class="${r.hasCmrMissing || r.hasLegalViolation ? 'warn' : ''}">
                 <td style="text-align:center;">${idx + 1}</td>
                 <td>${escapeHtml(r.factoryOut)}</td>
                 <td>${escapeHtml(r.procOut)}</td>
@@ -483,7 +488,7 @@ function ReportBuilderApp() {
                 <td>${escapeHtml(r.rawAmount || (r.amountNum ? `${r.amountNum}${r.unit}` : ''))}</td>
                 <td>${escapeHtml(`${r.freqRaw} / ${r.exposureMin}`)}</td>
                 <td>${missingIngs}</td>
-                <td>${r.hasCmrMissing ? '특별관리물질 필수 측정 확인 요청' : '측정제외 사유 확인 필요'}</td>
+                <td>${r.hasCmrMissing ? '특별관리/허가물질 필수 측정 확인 요청' : (r.hasLegalViolation ? '단시간·임시작업 법적제외 기준 미충족 확인 요청' : '측정제외 사유 확인 필요')}</td>
             </tr>`;
         }).join('');
         downloadWordDoc(
@@ -1330,13 +1335,13 @@ function ReportBuilderApp() {
                                                                 !ing.isLegalTarget && e('span', { className: 'px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px]' }, '비대상(DB 미해당)')
                                                             ),
                                                             ing.isLegalTarget && !ing.isUnder1Pct && e('div', { className: 'flex items-center gap-2' },
-                                                                e('span', { className: 'text-[10px] text-slate-500' }, ing.allowRes.formulaNote),
+                                                                e('span', { className: `text-[10px] ${ing.legalViolationAlert ? 'text-rose-700 font-bold' : 'text-slate-500'}` }, ing.legalBasisNote || ing.allowRes.formulaNote),
                                                                 ing.measured
                                                                     ? e('span', { className: 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[11px]' }, `측정 (${ing.matchedMeasHazard})`)
                                                                     : e('select', {
-                                                                        value: ing.excludeReason || '단시간 작업',
+                                                                        value: ing.excludeReason || '확인/측정재요청 필요',
                                                                         onChange: (ev) => setIngReasonOverrides((p) => ({ ...p, [`${r.id}::${iIdx}`]: ev.target.value })),
-                                                                        className: 'px-2 py-1 rounded border border-amber-300 bg-amber-50 text-[11px] font-bold',
+                                                                        className: `px-2 py-1 rounded border text-[11px] font-bold ${ing.legalViolationAlert ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-amber-300 bg-amber-50'}`,
                                                                     },
                                                                         EXCLUDE_REASON_OPTIONS.map((opt) => e('option', { key: opt, value: opt }, opt)),
                                                                         e('option', { value: '측정' }, '측정 처리')

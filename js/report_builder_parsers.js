@@ -231,33 +231,198 @@ export function parseContentPercent(cellObj) {
 }
 
 // ──────────────────────────────────────────
-// 2. 허용소비량 계산 (150㎥ 기준 10g × 비중)
+// 2. 작업빈도/취급시간/임시·단시간 및 허용소비량 계산
 // ──────────────────────────────────────────
-export function estimateMonthlyDays(freqRaw) {
+export function parseHandlingFrequency(freqRaw) {
     const s = String(freqRaw || '').trim().toLowerCase();
-    if (!s) return 20;
-    if (/단순\s*보관|사용\s*x|미사용/.test(s)) return 0;
-    const perDay = s.match(/일\s*(\d+)/);
-    if (perDay || /매일/.test(s)) return 20;
+    if (!s) {
+        return { isDaily: false, isMonthlyRecurring: false, monthlyCount: null, label: '빈도미상' };
+    }
+    if (/단순\s*보관|사용\s*x|미사용/.test(s)) {
+        return { isDaily: false, isMonthlyRecurring: false, monthlyCount: 0, label: '미사용' };
+    }
+    if (/매일|상시/.test(s)) {
+        return { isDaily: true, isMonthlyRecurring: true, monthlyCount: 20, label: '매일' };
+    }
+    const perDay = s.match(/(?:일|하루)\s*(\d+)/);
+    if (perDay) {
+        return { isDaily: true, isMonthlyRecurring: true, monthlyCount: 20, label: `일${perDay[1]}회(매일)` };
+    }
     const perWeek = s.match(/주\s*(\d+)(?:\s*[~\-]\s*(\d+))?/);
     if (perWeek) {
         const n = perWeek[2] ? (parseFloat(perWeek[1]) + parseFloat(perWeek[2])) / 2 : parseFloat(perWeek[1]);
-        return Math.min(30, Math.max(1, n * 4.3));
+        const isDaily = n >= 5;
+        return {
+            isDaily,
+            isMonthlyRecurring: true,
+            monthlyCount: Number(Math.min(30, Math.max(1, n * 4.3)).toFixed(2)),
+            label: isDaily ? `주${n}회(매일수준)` : `주${n}회`,
+        };
     }
-    if (/격주/.test(s)) return 2;
+    if (/격주/.test(s)) {
+        return { isDaily: false, isMonthlyRecurring: true, monthlyCount: 2.15, label: '격주' };
+    }
     const weekInterval = s.match(/(\d+)(?:\s*[~\-]\s*(\d+))?\s*주/);
     if (weekInterval) {
         const w = weekInterval[2] ? (parseFloat(weekInterval[1]) + parseFloat(weekInterval[2])) / 2 : parseFloat(weekInterval[1]);
-        return w > 0 ? Number((4.3 / w).toFixed(2)) : 2;
+        const mc = w > 0 ? Number((4.3 / w).toFixed(2)) : 2;
+        return { isDaily: false, isMonthlyRecurring: mc >= 1, monthlyCount: mc, label: `${w}주 1회` };
     }
-    const perMonth = s.match(/(?:월|달)\s*(\d+)/);
-    if (perMonth) return parseFloat(perMonth[1]);
+    const perMonth = s.match(/(?:월|한달|1달)\s*(?:에\s*)?(\d+)\s*(?:회|번)?/);
+    if (perMonth) {
+        return { isDaily: false, isMonthlyRecurring: true, monthlyCount: parseFloat(perMonth[1]), label: `월${perMonth[1]}회` };
+    }
+    if (/^(?:1달|한달|매달|매월)$/.test(s) || /(?:1달|매월|매달)/.test(s)) {
+        return { isDaily: false, isMonthlyRecurring: true, monthlyCount: 1, label: '월1회' };
+    }
     const monthInterval = s.match(/(\d+)\s*개?월/);
     if (monthInterval) {
         const m = parseFloat(monthInterval[1]);
-        return m > 0 ? Number((1 / m).toFixed(2)) : 1;
+        const mc = m > 0 ? Number((1 / m).toFixed(2)) : 1;
+        return { isDaily: false, isMonthlyRecurring: m <= 1, monthlyCount: mc, label: `${m}개월 1회` };
     }
-    return 20;
+    const perYear = s.match(/(?:년|연)\s*(\d+)/);
+    if (perYear) {
+        return { isDaily: false, isMonthlyRecurring: false, monthlyCount: Number((parseFloat(perYear[1]) / 12).toFixed(2)), label: `연${perYear[1]}회` };
+    }
+    if (/분기|반기|비정기|일시|간헐/.test(s)) {
+        return { isDaily: false, isMonthlyRecurring: false, monthlyCount: 0.3, label: '비정기' };
+    }
+    return { isDaily: false, isMonthlyRecurring: false, monthlyCount: null, label: freqRaw };
+}
+
+export function estimateMonthlyDays(freqRaw) {
+    const f = parseHandlingFrequency(freqRaw);
+    return f.monthlyCount !== null ? f.monthlyCount : 20;
+}
+
+export function parseExposureMinutes(exposureRaw) {
+    const s = String(exposureRaw || '').trim();
+    if (!s || /단순\s*보관|사용\s*x|미사용/i.test(s)) return null;
+    // "1시간 30분"
+    const hm = s.match(/(\d+(?:\.\d+)?)\s*시간\s*(\d+(?:\.\d+)?)\s*분/);
+    if (hm) return Math.round(parseFloat(hm[1]) * 60 + parseFloat(hm[2]));
+    // "20~30분" -> 보수적으로 상한값
+    const rangeMin = s.match(/(\d+(?:\.\d+)?)\s*[~\-]\s*(\d+(?:\.\d+)?)\s*분/);
+    if (rangeMin) return Math.round(parseFloat(rangeMin[2]));
+    // "1~2시간" -> 상한값
+    const rangeHr = s.match(/(\d+(?:\.\d+)?)\s*[~\-]\s*(\d+(?:\.\d+)?)\s*시간/);
+    if (rangeHr) return Math.round(parseFloat(rangeHr[2]) * 60);
+    // "1시간" / "0.5시간"
+    const hrOnly = s.match(/(\d+(?:\.\d+)?)\s*시간/);
+    if (hrOnly) return Math.round(parseFloat(hrOnly[1]) * 60);
+    // "30분" / "10" (컬럼 자체가 1회 취급시간(분))
+    const minOnly = s.match(/(\d+(?:\.\d+)?)/);
+    if (minOnly) return Math.round(parseFloat(minOnly[1]));
+    return null;
+}
+
+export function evaluateLegalExemption({ freqRaw, exposureMin, allowRes, isCmr, isPermissible, isSimpleStorage }) {
+    if (isSimpleStorage) {
+        return {
+            excludeReason: '단순보관',
+            statusCategory: '단순보관',
+            legalViolationAlert: false,
+            basisNote: '단순보관(사용 안 함)',
+        };
+    }
+
+    // 특별관리물질(CMR) · 허가대상물질은 단시간/임시/허용소비량 특례 모두 제외 불가 (무조건 측정)
+    if (isCmr || isPermissible) {
+        return {
+            excludeReason: '확인/측정재요청 필요',
+            statusCategory: isCmr ? '특별관리물질 미측정' : '허가대상물질 미측정',
+            legalViolationAlert: true,
+            basisNote: `${isCmr ? '특별관리물질' : '허가대상물질'}은 사용시간·소비량 무관 측정 필수`,
+        };
+    }
+
+    // 허용소비량 미만 (150㎥ 기준 10g × 비중)
+    if (allowRes && allowRes.isBelowAllowable) {
+        return {
+            excludeReason: '허용소비량 미만',
+            statusCategory: '미측정',
+            legalViolationAlert: false,
+            basisNote: allowRes.formulaNote,
+        };
+    }
+
+    const freq = parseHandlingFrequency(freqRaw);
+    const mins = parseExposureMinutes(exposureMin);
+    const monthlyHours = (mins !== null && freq.monthlyCount !== null)
+        ? Number(((mins * freq.monthlyCount) / 60).toFixed(2))
+        : null;
+
+    // 단시간작업: 1일 1시간(60분) 미만 작업이면서 "매일 수행"하는 작업이 아닐 것
+    if (mins !== null && mins > 0 && mins < 60 && !freq.isDaily) {
+        return {
+            excludeReason: '단시간 작업',
+            statusCategory: '미측정',
+            legalViolationAlert: false,
+            basisNote: `1일 ${mins}분(<1시간) · 비매일(${freq.label}) → 단시간작업 (월 누적 약 ${monthlyHours ?? '-'}h)`,
+        };
+    }
+
+    // 임시작업: 월 24시간 미만 일시작업 (단, 매월 반복 작업은 월 10시간 미만만 제외 가능)
+    if (monthlyHours !== null) {
+        if (!freq.isMonthlyRecurring && monthlyHours < 24) {
+            return {
+                excludeReason: '임시작업',
+                statusCategory: '미측정',
+                legalViolationAlert: false,
+                basisNote: `비정기/간헐(${freq.label}) · 월 ${monthlyHours}시간(<24h) → 임시작업`,
+            };
+        }
+        if (freq.isMonthlyRecurring && monthlyHours < 10) {
+            return {
+                excludeReason: '임시작업',
+                statusCategory: '미측정',
+                legalViolationAlert: false,
+                basisNote: `매월반복(${freq.label}) · 월 ${monthlyHours}시간(<10h) → 임시작업`,
+            };
+        }
+        if (freq.isMonthlyRecurring && monthlyHours >= 10 && monthlyHours < 24) {
+            return {
+                excludeReason: '확인/측정재요청 필요',
+                statusCategory: '미측정(제외불가 의심)',
+                legalViolationAlert: true,
+                basisNote: `매월반복(${freq.label}) · 월 ${monthlyHours}시간(10~24h) → 임시작업 제외 불가(측정대상)`,
+            };
+        }
+        if (monthlyHours >= 24) {
+            return {
+                excludeReason: '확인/측정재요청 필요',
+                statusCategory: '미측정(제외불가 의심)',
+                legalViolationAlert: true,
+                basisNote: `월 ${monthlyHours}시간(≥24h)${freq.isDaily && mins < 60 ? ' · 매일작업으로 단시간 제외 불가' : ''} → 측정대상 의심`,
+            };
+        }
+    }
+
+    // 매일 1시간 미만이지만 빈도/월시간 산정이 불확실하거나, 1시간 이상이면서 빈도 미기재
+    if (freq.isDaily && mins !== null && mins < 60) {
+        return {
+            excludeReason: '확인/측정재요청 필요',
+            statusCategory: '미측정(제외불가 의심)',
+            legalViolationAlert: true,
+            basisNote: `1일 ${mins}분이나 매일(${freq.label}) 반복 → 단시간작업 제외 불가(측정대상 의심)`,
+        };
+    }
+    if (mins !== null && mins >= 60) {
+        return {
+            excludeReason: '확인/측정재요청 필요',
+            statusCategory: '미측정(제외불가 의심)',
+            legalViolationAlert: true,
+            basisNote: `1회 ${mins}분(≥1시간) → 단시간작업 제외 불가 (임시작업 월10h 미만 여부 확인 필요)`,
+        };
+    }
+
+    return {
+        excludeReason: '확인/측정재요청 필요',
+        statusCategory: '미측정(사유확인 필요)',
+        legalViolationAlert: false,
+        basisNote: `취급시간/빈도 미기재 (${allowRes?.formulaNote || ''}) → 사유 확인 필요`,
+    };
 }
 
 export function evaluateAllowableConsumption({ amountNum, unit, sg, freqRaw, roomVolume = 150, workDaysDefault = 20 }) {
@@ -1179,28 +1344,31 @@ export function buildChemicalReportRows(products, measProcesses, manualProcLinks
             let statusCategory = '비대상';
             let excludeReason = '';
             let cmrAlert = false;
+            let legalViolationAlert = false;
             let cmrUnder1Note = false;
+            let legalBasisNote = '';
 
             if (ing.isLegalTarget) {
                 if (isUnder1Pct) {
                     statusCategory = '1%미만(비대상)';
-                    if (ing.isCmr) cmrUnder1Note = true;
+                    if (ing.isCmr || ing.isPermissible) cmrUnder1Note = true;
                 } else if (measuredRes.measured) {
                     statusCategory = '측정';
-                } else if (prod.isSimpleStorage) {
-                    statusCategory = '단순보관';
-                    excludeReason = '단순보관';
-                } else if (ing.isCmr) {
-                    statusCategory = '특별관리물질 미측정';
-                    excludeReason = '확인/측정재요청 필요';
-                    cmrAlert = true;
+                    legalBasisNote = `측정 (${measuredRes.matchedMeasHazard})`;
                 } else {
-                    statusCategory = '미측정';
-                    // 1회 취급시간 60분(또는 주 기준) 미만이면 단시간 작업 후보, 허용소비량 미만이면 허용소비량 미만 후보
-                    const mins = parseInt(String(prod.exposureMin || '').replace(/\D/g, ''), 10);
-                    if (allowRes.isBelowAllowable) excludeReason = '허용소비량 미만';
-                    else if (!isNaN(mins) && mins > 0 && mins <= 60) excludeReason = '단시간 작업';
-                    else excludeReason = '단시간 작업';
+                    const exempt = evaluateLegalExemption({
+                        freqRaw: prod.freqRaw,
+                        exposureMin: prod.exposureMin,
+                        allowRes,
+                        isCmr: ing.isCmr,
+                        isPermissible: ing.isPermissible,
+                        isSimpleStorage: prod.isSimpleStorage,
+                    });
+                    statusCategory = exempt.statusCategory;
+                    excludeReason = exempt.excludeReason;
+                    legalBasisNote = exempt.basisNote;
+                    cmrAlert = Boolean(ing.isCmr || ing.isPermissible);
+                    legalViolationAlert = exempt.legalViolationAlert;
                 }
             }
 
@@ -1213,7 +1381,9 @@ export function buildChemicalReportRows(products, measProcesses, manualProcLinks
                 statusCategory,
                 excludeReason,
                 cmrAlert,
+                legalViolationAlert,
                 cmrUnder1Note,
+                legalBasisNote,
             };
         });
 
@@ -1224,6 +1394,7 @@ export function buildChemicalReportRows(products, measProcesses, manualProcLinks
         const autoRemarks = [];
         let hasCmrMissing = false;
         let hasUnmeasuredLegal = false;
+        let hasLegalViolation = false;
 
         analyzedIngredients.forEach((ing) => {
             if (!ing.isLegalTarget || ing.isUnder1Pct) return;
@@ -1233,7 +1404,8 @@ export function buildChemicalReportRows(products, measProcesses, manualProcLinks
             } else {
                 hasUnmeasuredLegal = true;
                 if (ing.cmrAlert) hasCmrMissing = true;
-                autoRemarks.push(`${displayName}/${ing.excludeReason || '단시간 작업'}`);
+                if (ing.legalViolationAlert) hasLegalViolation = true;
+                autoRemarks.push(`${displayName}/${ing.excludeReason || '확인/측정재요청 필요'}`);
             }
         });
 
@@ -1251,6 +1423,7 @@ export function buildChemicalReportRows(products, measProcesses, manualProcLinks
             customRemark: null,
             hasCmrMissing,
             hasUnmeasuredLegal,
+            hasLegalViolation,
             cmrUnder1Warning: analyzedIngredients.some((i) => i.cmrUnder1Note),
         };
     });
