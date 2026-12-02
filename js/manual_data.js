@@ -2,7 +2,7 @@
  * KiWE 측정관리 매뉴얼 데이터
  * 버전 및 공지사항은 Supabase에서 동적으로 로드됩니다.
  */
-const MANUAL_VERSION = '2.3.0';
+const MANUAL_VERSION = '2.3.2';
 const MANUAL_UPDATED = '2026-12-02';
 
 const MANUAL_SECTIONS = [
@@ -38,57 +38,57 @@ const MANUAL_SECTIONS = [
     id: 'section-records',
     title: '측정기록 관리',
     icon: '📋',
-    tags: ['측정기록', '보고서', '기록', '작성', '조회', '검색', '필터'],
+    tags: ['측정기록', '측정기록 카드', '기록', '입력', '조회', '검색', '필터', '라벨', '표지출력', '백업다운', '고정'],
     content: `
-      <p>측정기록 관리는 사업장의 작업환경측정 스케줄, 담당자, 공정, 특이사항 등 모든 <strong>메타 데이터 기록 폼</strong>을 생성하고 관리하는 통합 모듈입니다.</p>
+      <p>측정기록 관리(<strong>측정기록 카드</strong>)는 사업장별 측정 실적, 일련번호(지정번호), 차기 측정예정일, 공단 보고 및 청구·입금 현황을 통합 관리하는 모듈입니다.</p>
       
-      <h4>📋 기본 화면 및 검색 필터</h4>
+      <h4>📋 상단 요약 카드 &amp; 필터 · 출력</h4>
       <ul>
-        <li><strong>연도/분기/사업장/담당자 필터</strong>: 상단의 드롭다운 및 검색창을 통해 원하는 조건의 측정기록만 필터링하여 조회할 수 있습니다.</li>
-        <li><button class="px-2 py-1 bg-white border border-slate-200 rounded text-xs">↻ 초기화</button> : 설정한 모든 필터 조건을 초기화하고 전체 목록을 다시 불러옵니다.</li>
+        <li><strong>상단 요약 카드</strong>: <code>조회된 기록</code>, <code>전산 미보고</code>(클릭 시 미보고 사업장 목록 모달), 지청별 <code>지정현황관리</code>, 선택한 지청·연도·반기의 <code>마지막 지정번호</code>를 한눈에 확인합니다.</li>
+        <li><strong>검색 및 필터</strong>: <code>연도 / 반기(상반기·하반기·연간) / 관할지청</code> 드롭다운과 <code>사업장명, 측정자 검색...</code>, <code>최신순 / 과거순</code> 토글로 목록을 조회합니다.</li>
+        <li><button class="px-2 py-1 bg-indigo-600 text-white rounded text-xs">+ 측정기록 입력</button> : 신규 측정기록 등록 모달을 엽니다.</li>
+        <li><button class="px-2 py-1 bg-white border border-indigo-200 text-indigo-600 rounded text-xs">[백업다운]</button> : 전체 측정기록 데이터를 Excel 파일(<code>.xlsx</code>)로 백업 다운로드합니다.</li>
+        <li><strong>라벨 인쇄 &amp; 표지출력</strong>: 목록 체크박스로 선택한 뒤 <code>선택한 N개 라벨 인쇄</code>를 실행하거나, 각 행 우측의 <code>표지출력</code> 버튼으로 보고서 표지를 인쇄할 수 있습니다.</li>
       </ul>
 
-      <h4>✨ 주요 버튼 기능 안내</h4>
-      <ul>
-        <li><button class="px-2 py-1 bg-indigo-600 text-white rounded text-xs">+ 새 보고서 추가</button> : 신규 작업환경측정 기록을 생성합니다. 빈 카드가 열려 새로운 측정을 배정할 수 있습니다.</li>
-        <li><button class="px-2 py-1 bg-white border border-slate-200 rounded text-xs">📥 엑셀 내보내기</button> : 현재 화면에 필터링된 측정기록 목록을 Excel 파일(.xlsx) 형식으로 즉시 다운로드하여 외장 보고용으로 가공할 수 있습니다.</li>
-      </ul>
-
-      <h4>📝 측정기록 카드 상세 입력</h4>
-      <p>목록에서 특정 기록을 <code>더블클릭</code>하거나 <strong>새 보고서 추가</strong> 시 우측에 열리는 상세 정보 패널(서랍)입니다.</p>
+      <h4>📝 측정기록 등록 / 상세 수정 모달</h4>
+      <p>상단 <strong>[+ 측정기록 입력]</strong> 버튼을 누르거나 목록에서 특정 행을 <code>더블클릭</code>(또는 연필 아이콘 클릭)하면 중앙에 <strong>신규 측정기록 등록 / 측정기록 상세·수정 모달</strong>이 열립니다.</p>
       <ol>
-        <li><strong>사업장 정보 자동 연동</strong>: 스크롤 메뉴에서 <code>사업장명</code>을 선택하면, 해당 사업장의 정보(주소 및 기본 인적사항)가지 기존 DB에서 당겨옵니다.</li>
-        <li><strong>진행 상태 (Status) 구분</strong>: 현재 측정의 <code>진행 상태</code>(대기, 측정중, 분석중, 보고서작성, 완료)를 설정하여 담당자간 공정율을 모니터링 관리할 수 있습니다. <code>완료</code> 상태가 되면, 수정이 방지됩니다!</li>
-        <li><strong>차기 측정일 (Next Date) 로직</strong>: 방대한 법령에 의거, 입력된 해당 측정일과 <strong>과거 노출 기준 초과 여부</strong>를 확인/계산하여 <strong>소음 측정 다음 주기</strong>와 <strong>유해인자 다음 주기</strong>(통상 6개월, 1년)가 자동으로 계산되어 표출됩니다.</li>
-        <li><button class="px-2 py-1 bg-blue-600 text-white rounded text-xs">💾 아이콘</button> : 입력한 텍스트나 날짜 데이터는 화면을 이탈할 시 스마트 로직이 작동하거나 저장 버튼 명시 클릭을 통해 DB에 안전하게 보존합니다.</li>
+        <li><strong>1. 사업장 개요</strong>: <code>사업장 검색/선택</code> 입력란에서 사업장명 또는 ID를 선택하면 사업장 DB(관할지청, 대표자, 관리번호, 소재지, 담당자, 연락처, 업종, 주생산품)가 자동으로 불러와집니다. 수정 화면에서는 <code>[정보 재조회]</code> 버튼으로 최신 DB를 다시 반영할 수 있으며, 업무 구분(<code>측정</code> / <code>기타용역</code>)과 반기·연간 일련번호를 관리합니다.</li>
+        <li><strong>2. 측정 기본 정보</strong>: 대상연도, 반기구분, 측정자(최대 6명), 근로자수, 측정 기간(시작일~종료일), 신규여부(<code>기존/신규/수시</code>), CMR취급, 예비조사일, 그리고 <strong>소음 / 소음외 측정 주기</strong>(<code>3개월</code>, <code>6개월</code>, <code>12개월</code>, <code>없음</code>)를 선택하면 측정 종료일 기준 초일산입 공식으로 <strong>차기 측정 예정일</strong>이 자동 계산됩니다.</li>
+        <li><strong>3. 주기 및 지원 현황</strong>: <code>연계 견적서 선택</code>으로 해당 사업장의 견적서를 검색·연동하거나, 지원 여부(<code>대상/비대상</code>), 실금액, 공단 지원금, 사업장 청구금을 입력합니다.</li>
+        <li><strong>4. 공단보고 및 입금</strong>: 전산보고 일자, 실 발송일, 청구서 발행일, 지원금 입금일, 사업장 입금 처리일, 보고서 작성일을 입력합니다. <code>전산보고 일자</code>를 입력하거나 목록의 <code>고정</code> 자물쇠를 잠그면 지정번호가 고정되어 번호 재산정 시 바뀌지 않습니다.</li>
+        <li><strong>저장</strong>: 입력을 마친 뒤 모달 하단의 <strong>[측정기록 저장]</strong> 또는 <strong>[기록 업데이트]</strong> 버튼을 클릭해 DB에 저장합니다.</li>
       </ol>
 
-      <div class="tip-box">💡 <strong>도움말 연동 완료!</strong><br>앱 모듈 상단의 <strong>[?] 아이콘</strong>이나 영역별 도움말 버튼을 누르시면, 지금 보고 계시는 이 매뉴얼 섹션으로 다이렉트 딥링크됩니다! 언제든지 길을 잃으면 눌러보세요.</div>
+      <h4>🏷️ 목록 상태 배지</h4>
+      <ul>
+        <li><strong>시료 분석 진행률 / 공시료 배지</strong>: 클릭하면 미완료 시료 목록 또는 공시료 등록 현황을 팝업으로 확인할 수 있습니다.</li>
+        <li><strong>보고완료 / 사업장 완</strong>: 전산보고 일자 및 사업장 입금 처리일 입력 여부에 따라 자동 표시됩니다.</li>
+      </ul>
+
+      <div class="tip-box">💡 앱 상단의 <strong>[?] 아이콘</strong>을 누르면 지금 보고 계시는 이 매뉴얼 섹션으로 바로 이동합니다.</div>
     `
   },
   {
     id: 'section-companies',
     title: '사업장 관리',
     icon: '🏢',
-    tags: ['사업장', '회사', '등록', '수정', '삭제', 'DB', '데이터베이스', '업체'],
+    tags: ['사업장', '회사', '등록', '수정', '삭제', 'DB', '데이터베이스', '업체', '관리중지'],
     content: `
-      <p>사업장 관리에서는 측정을 수행하는 <strong>고객 사업장의 기본 정보</strong>를 등록하고 관리합니다.</p>
-      <h4>사업장 등록</h4>
+      <p>사업장 관리에서는 측정을 수행하는 <strong>고객 사업장의 기본 정보 및 관리 상태</strong>를 등록하고 관리합니다.</p>
+      <h4>사업장 등록 및 수정</h4>
       <ol>
-        <li><strong>[사업장 관리]</strong> 메뉴 진입 후 <strong>[신규 등록]</strong> 버튼을 클릭합니다.</li>
-        <li>사업장명, 사업자번호, 주소, 담당자 연락처를 입력합니다.</li>
-        <li><strong>[저장]</strong> 버튼을 클릭하여 확정합니다.</li>
+        <li><strong>[사업장 관리]</strong> 메뉴 진입 후 상단 우측의 <strong>[+ 신규 사업장 등록]</strong> 버튼을 클릭합니다. (기존 사업장은 목록 행을 <code>더블클릭</code>하거나 연필 아이콘을 눌러 수정)</li>
+        <li>상단에서 관리 상태를 <code>정상</code> / <code>관리중지</code>로 전환할 수 있으며, <code>관리중지</code> 선택 시 사유(필수)를 입력합니다.</li>
+        <li>필수 기본 정보(<code>사업장 관리번호</code>, <code>사업장명</code>, <code>관할지청</code>, <code>대표자명</code>, <code>담당자명</code>, <code>우편번호</code>, <code>소재지</code>)와 선택 정보(담당자 연락처, 블럭 소재지, 전화·팩스, 업종, 주생산품, 비고)를 입력하고 <strong>[등록하기]</strong> 또는 <strong>[정보 업데이트]</strong>를 클릭합니다.</li>
       </ol>
-      <h4>사업장 검색</h4>
+      <h4>사업장 검색 및 상태 필터</h4>
       <ul>
-        <li>상단 검색창에 사업장명 또는 사업자번호를 입력하면 <strong>실시간 필터링</strong>됩니다.</li>
-        <li>지역, 업종, 담당자별 필터를 조합하여 검색할 수 있습니다.</li>
+        <li>상단 검색창에서 <strong>사업장명, 지청, 담당자명</strong>을 입력하면 실시간으로 통합 검색됩니다.</li>
+        <li>우측 상태 필터 탭(<code>전체</code> / <code>관리</code> / <code>관리중지</code>)으로 정상 관리 중인 사업장과 관리중지 사업장을 구분해 조회할 수 있습니다.</li>
       </ul>
-      <h4>위험인자(MSDS) 연결</h4>
-      <ul>
-        <li>사업장 상세 화면에서 사용 화학물질을 MSDS DB와 연결하면, 측정 계획 시 자동으로 측정 항목이 제안됩니다.</li>
-      </ul>
-      <div class="warn-box">⚠️ 사업장 삭제 시 연결된 측정기록도 함께 삭제될 수 있습니다. 삭제 전 반드시 확인하세요.</div>
+      <div class="warn-box">⚠️ 사업장 삭제 시 관련 데이터가 함께 삭제될 수 있습니다. 거래가 중단된 사업장은 삭제 대신 <code>관리중지</code>로 변경해 두면 측정계획관리에서도 자동 제외됩니다.</div>
     `
   },
   {
@@ -173,16 +173,17 @@ const MANUAL_SECTIONS = [
 
       <h5>3. 금액 합계 및 정책 적용</h5>
       <ul>
-        <li><strong>할인액(원) / 할인율(%)</strong>: 시스템 계산 합계금액에서 특정 금액을 임의 할인해주거나(예: 50,000원 할인), 비율(-10%)로 전체 금액을 절감시켜줍니다.</li>
-        <li><strong>원단위 절삭</strong>: 최종 합계 금액을 <code>원단위 없음</code>, <code>천원 단위 절삭</code>, <code>만원 단위 절삭</code>으로 일괄 조정하여 깔끔한 결제 금액을 맞출 수 있습니다.</li>
+        <li><strong>최종 희망금액 (O열) / 할인율 (%)</strong>: 시스템 계산 합계금액에서 최종 희망금액을 직접 지정하거나 할인율(%)을 적용해 금액을 조정합니다.</li>
+        <li><strong>최종금액 절삭 단위</strong>: 최종 합계 금액을 <code>X</code>(절삭 없음), <code>1천원</code>, <code>1만원</code> 단위로 조정할 수 있습니다.</li>
       </ul>
 
       <h5>4. 저장 방식 및 발행 (중요)</h5>
-      <p>엑셀의 '워크시트 저장'과 '매크로 실행' 개념을 도입하여 더욱 안전한 업무 흐름을 제공합니다.</p>
+      <p>작성 단계와 발행 여부에 따라 저장 버튼이 구분됩니다.</p>
       <ul>
-        <li><button class="px-2 py-1 bg-white border border-blue-200 text-blue-600 rounded text-xs">중간저장</button> : 현재 작성 중인 내용을 DB에 보관합니다. <strong>견적번호가 부여되지 않으므로</strong> 번호 중복 걱정 없이 여러 번 저장할 수 있습니다. 훗날 목록에서 언제든 다시 열어 작업을 이어갈 수 있습니다.</li>
-        <li><button class="px-2 py-1 bg-blue-600 text-white rounded text-xs">견적서 최종발행</button> : 모든 작성이 끝난 후 클릭하면 비로소 정식 견적번호(<code>KIWE-연도-순번</code>)가 부여되며 직인이 포함된 공식 문서가 완성됩니다.</li>
-        <li><button class="px-2 py-1 bg-slate-700 text-white rounded text-xs">변경사항 저장</button> : 이미 번호가 발행된 견적서를 수정할 때 나타나며, 기존 번호는 유지한 채 내용만 업데이트합니다.</li>
+        <li><button class="px-2 py-1 bg-white border border-blue-200 text-blue-600 rounded text-xs">중간저장</button> : 현재 작성 중인 내용을 DB에 보관합니다. <strong>견적번호가 부여되지 않으므로</strong> 번호 중복 걱정 없이 여러 번 저장해 두고 나중에 이어서 작업할 수 있습니다.</li>
+        <li><button class="px-2 py-1 bg-blue-600 text-white rounded text-xs">견적서 최종발행</button> : 모든 작성이 끝난 후 클릭하면 정식 견적번호(<code>KIWE-연도-순번</code>)가 부여됩니다.</li>
+        <li><button class="px-2 py-1 bg-white border border-blue-200 text-blue-600 rounded text-xs">중간저장 (같은 견적번호)</button> : 이미 발행된 견적서를 수정할 때, <strong>기존 견적번호를 유지한 채</strong> 내용만 업데이트합니다.</li>
+        <li><button class="px-2 py-1 bg-slate-700 text-white rounded text-xs">변경사항 저장 (새 견적번호 추가)</button> : 이미 발행된 견적서를 수정한 뒤 <strong>새로운 견적번호를 추가 발행</strong>할 때 사용합니다.</li>
       </ul>
 
       <h5>5. 스마트 그리드 기능 (Excel 호환)</h5>
@@ -190,7 +191,7 @@ const MANUAL_SECTIONS = [
       <ul>
         <li><strong>Ctrl+C / Ctrl+V</strong>: 엑셀 파일의 데이터를 다중 행/열 단위로 즉시 붙여넣을 수 있습니다.</li>
         <li><strong>단가 자동 연동</strong>: 엑셀 데이터를 붙여넣는 즉시, 해당 <code>분석방법</code>에 맞는 <strong>최신 단가를 DB에서 자동으로 조회</strong>하여 입력해 줍니다. 일일이 클릭하여 단가를 불러오지 않아도 됩니다.</li>
-        <li><strong>작성자 서명</strong>: 작성 완료 시 성함 뒤에 <code>과장, 팀장</code> 등 사용자의 **직책(Position)**이 자동으로 붙어 전문성을 더해줍니다.</li>
+        <li><strong>작성자 서명</strong>: 작성 완료 시 성함 뒤에 <code>과장, 팀장</code> 등 사용자의 <strong>직책(Position)</strong>이 자동으로 붙어 전문성을 더해줍니다.</li>
       </ul>
 
       <h5>6. 미리보기 및 출력</h5>
@@ -273,25 +274,21 @@ const MANUAL_SECTIONS = [
     id: 'section-schedule',
     title: '일정 및 장비 관리',
     icon: '🗓️',
-    tags: ['일정', '장비', '장비예약', '스케줄', '달력', '예약', '캘린더'],
+    tags: ['일정', '장비', '장비사용현황', '스케줄', '달력', '예약', '캘린더', '공휴일'],
     content: `
-      <p>일정 및 장비 관리는 측정 일정을 <strong>달력 형식으로 시각화</strong>하고, 장비 예약을 통해 중복 사용을 방지합니다.</p>
-      <h4>일정 추가</h4>
+      <p>일정 및 장비 관리는 월별 측정 일정을 <strong>달력(좌측)과 선택한 날짜의 상세 일정·장비사용현황 사이드바(우측)</strong>로 한눈에 관리하는 기능입니다.</p>
+      <h4>일정 및 공휴일 등록</h4>
       <ol>
-        <li><strong>[일정/장비 관리]</strong> 진입 후 달력에서 날짜를 클릭합니다.</li>
-        <li>사업장, 담당자, 사용 장비, 측정 유형을 선택합니다.</li>
-        <li><strong>[저장]</strong>으로 일정을 등록합니다.</li>
+        <li><strong>[일정 및 장비 관리]</strong> 진입 후 상단의 <strong>[일정등록]</strong> 버튼(또는 달력에서 날짜 선택 후 등록)을 클릭합니다.</li>
+        <li>날짜, 업무 구분(<code>정기측정</code>, <code>예비조사</code>, <code>보고서</code>, <code>회사행사</code>, <code>공휴일</code>, <code>기타</code>), 사업장명, 측정자(다중 선택), 메모 및 사용 장비 수량을 입력해 저장합니다.</li>
+        <li>휴무일은 상단의 <strong>[공휴일 등록]</strong> 버튼으로 빠르게 등록할 수 있습니다.</li>
       </ol>
-      <h4>장비 예약</h4>
+      <h4>실시간 장비 사용 현황</h4>
       <ul>
-        <li>특정 장비를 선택하면 해당 날짜의 <strong>장비 사용 여부</strong>를 달력에서 색상으로 구분할 수 있습니다.</li>
-        <li>동일 날짜에 같은 장비를 중복 예약하면 경고가 표시됩니다.</li>
+        <li>우측 하단 <strong>장비사용현황</strong> 패널에서 선택한 날짜의 장비 그룹별(<code>고유량</code>, <code>소음기</code>, <code>길에어</code>, <code>7L</code>, <code>저유량</code>, 기타) <strong>사용 수량 및 잔여 수량</strong>을 실시간으로 확인할 수 있습니다.</li>
+        <li>일정 등록 모달 우측에서도 각 장비의 <code>보유</code> / <code>잔여</code> / <code>신청</code> 수량을 바로 확인할 수 있으며, 잔여 수량이 0이면 <code>품절</code>로 표시됩니다.</li>
       </ul>
-      <h4>주간/월별 보기</h4>
-      <ul>
-        <li>달력 우상단에서 <strong>[주간 보기]</strong> / <strong>[월별 보기]</strong>를 전환할 수 있습니다.</li>
-      </ul>
-      <div class="tip-box">💡 측정계획관리에서 수립한 계획이 이 달력에 자동으로 반영됩니다. 오늘의 일정 창에서는 <strong>더 커진 복사/삭제 버튼</strong>을 통해 실수 없는 빠른 관리가 가능합니다.</div>
+      <div class="tip-box">💡 우측 상세 일정 카드에 마우스를 올리면 <strong>다음날로 복제</strong>(복사 아이콘) 및 <strong>삭제</strong> 버튼이 나타나며, 측정계획관리에서 등록한 <code>정기측정</code> 일정은 자동으로 달력과 연동됩니다.</div>
     `
   },
   {
@@ -313,49 +310,43 @@ const MANUAL_SECTIONS = [
     id: 'section-analysis',
     title: '분석결과통보서',
     icon: '📊',
-    tags: ['분석결과', '통보서', '유기화합물', '보고서', '출력', '결과', '분석', '미사용메뉴'],
+    tags: ['분석결과', '통보서', '중량분석', '오일분석', '데이터 가공', '반기 분석결과', '결과', '분석', '미사용메뉴'],
     content: `
       <div class="warn-box">🗂️ <strong>위치 안내</strong>: 이 메뉴는 메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 눌러 진입할 수 있습니다.</div>
-      <p>분석결과통보서는 분석 기관에서 받은 결과를 입력하고, <strong>법정 서식의 결과 통보서를 생성</strong>하는 기능입니다.</p>
-      <h4>결과 입력</h4>
-      <ol>
-        <li><strong>[분석결과통보서]</strong> 진입 후 해당 사업장·측정일을 선택합니다.</li>
-        <li>유해인자별 분석 결과값(TWA, STEL 등)을 입력합니다.</li>
-        <li>노출 기준 초과 여부가 자동으로 판정됩니다.</li>
-      </ol>
-      <h4>보고서 유형</h4>
+      <p>분석결과통보서 시스템(<code>analysis_unified.html</code>)은 분석용 시료 데이터 가공과 중량/오일 분석 결과 조회, 그리고 세부 분석입력 화면으로 연결되는 통합 허브입니다.</p>
+      <h4>상단 탭 구성</h4>
       <ul>
-        <li><strong>유기화합물 보고서</strong>: 유기용제류 측정 결과 전용 서식</li>
-        <li><strong>통합 보고서</strong>: 모든 유해인자를 포함한 통합 서식</li>
+        <li><strong>분석용 데이터 가공</strong>: 기간 및 키워드로 시료 데이터를 조회·정렬하고, <code>컬럼 설정</code>을 통해 필요한 항목만 선택해 추출합니다.</li>
+        <li><strong>중량분석(필터) 결과</strong>: 필터 중량분석 결과 화면(<code>weight.html</code>)을 바로 조회·입력합니다.</li>
+        <li><strong>오일분석(추출) 결과</strong>: 오일 추출 분석 결과 화면(<code>oil_weight.html</code>)을 바로 조회·입력합니다.</li>
       </ul>
-      <h4>출력</h4>
+      <h4>연계 메뉴 바로가기</h4>
       <ul>
-        <li>PDF 미리보기 후 바로 인쇄하거나 파일로 저장할 수 있습니다.</li>
-        <li>사업장별·기간별 결과를 엑셀로 내보낼 수 있습니다.</li>
+        <li><strong>📊 반기 분석결과</strong> (<code>analysis_batch.html</code>): 반기 단위 분석결과 일괄 다운로드/확인을 지원합니다.</li>
+        <li><strong>분석결과 입력 시스템</strong> (<code>analysis.html</code>): <code>분석 프로토콜</code>, <code>결과 입력 및 계산</code>, <code>결과 조회 및 통보서</code> 탭으로 세부 분석 계산을 수행합니다.</li>
+        <li><strong>시료통계관리</strong> (<code>sampling_manage.html</code>): 시료대장 및 인계인수대장 화면으로 이동합니다.</li>
       </ul>
-      <div class="tip-box">💡 노출 기준 초과 항목은 빨간색으로 강조 표시됩니다.</div>
     `
   },
   {
     id: 'section-sampling-manage',
     title: '시료통계관리',
     icon: '📈',
-    tags: ['시료통계', '통계', '현황', '분석현황', '조회', '인쇄', '집계', '미사용메뉴'],
+    tags: ['시료통계', '시료대장', '인계인수대장', '외부의뢰', '조회', '인쇄', '엑셀', '미사용메뉴'],
     content: `
       <div class="warn-box">🗂️ <strong>위치 안내</strong>: 이 메뉴는 메인 화면 하단의 <strong>[미사용(기존) 메뉴 보기]</strong> 버튼을 눌러 진입할 수 있습니다.</div>
-      <p>시료통계관리는 등록된 시료 데이터를 집계하여 <strong>분석 현황을 한눈에 파악</strong>할 수 있는 통계 기능입니다.</p>
-      <h4>통계 조회</h4>
+      <p>시료통계관리는 기간별·키워드별로 시료 데이터를 조회해 <strong>인계인수대장, 외부의뢰 시료관리, 시료대장</strong> 형태로 확인·출력·다운로드하는 모듈입니다.</p>
+      <h4>탭 및 조회 기능</h4>
       <ol>
-        <li><strong>[시료통계관리]</strong> 진입 후 조회 기간(연도·분기·월)을 설정합니다.</li>
-        <li>담당자별 또는 유해인자별 통계를 필터링합니다.</li>
-        <li>집계된 데이터가 표와 차트 형태로 표시됩니다.</li>
+        <li>상단 탭에서 <strong>인계인수대장</strong>, <strong>외부의뢰 시료관리</strong>, <strong>시료대장</strong> 중 원하는 보기를 선택합니다.</li>
+        <li><code>조회 기간</code>(시작일~종료일)과 <code>조회 필터</code>(사업장, 유해인자, 시료번호 등)를 입력한 뒤 <strong>[조회]</strong>를 클릭합니다.</li>
+        <li>기존 조회 목록 아래에 다른 기간 데이터를 이어 붙이려면 <strong>[추가 조회]</strong>를 클릭하고, 화면을 비우려면 우측 상단의 <strong>[전체 데이터 초기화]</strong>를 사용합니다.</li>
       </ol>
-      <h4>인쇄 및 내보내기</h4>
+      <h4>컬럼 설정 · 엑셀 · 인쇄</h4>
       <ul>
-        <li><strong>[인쇄]</strong> 버튼으로 통계 현황표를 바로 출력합니다.</li>
-        <li>엑셀 내보내기 기능으로 상세 데이터를 추출할 수 있습니다.</li>
+        <li><strong>컬럼 설정 (🌐 공유 저장)</strong>: 표시할 컬럼과 너비를 조정하고 DB에 공유 저장할 수 있습니다.</li>
+        <li><strong>엑셀 다운로드 / 인쇄</strong>: 조회된 대장을 엑셀 파일(<code>.xlsx</code>)로 내보내거나 인쇄합니다.</li>
       </ul>
-      <div class="tip-box">💡 분기별 업무량 파악 및 연간 성과 보고에 활용하세요.</div>
     `
   },
   {
@@ -364,7 +355,7 @@ const MANUAL_SECTIONS = [
     icon: '🚗',
     tags: ['차량', '운행일지', '전기차', '충전', '계기판', '국세청', '운행기록', '주행거리', '모바일'],
     content: `
-      <p>법인 차량(특히 전기차)의 <strong>운행 내역을 기록</strong>하고, 국세청 제출용 양식으로 내보내는 맞춤형 차계부 기능입니다.</p>
+      <p>법인 차량(특히 전기차)의 <strong>운행 내역을 기록</strong>하고, 국세청 제출용 양식으로 내보내는 차계부 기능입니다. (모바일 화면 <code>m_schedule.html</code>의 <strong>[차량 일지]</strong> 탭 또는 <code>vehicle_manage.html</code>에서 사용하며, 차량 등록은 <strong>[평가원 관리 및 설정 &gt; 차량 관리]</strong>에서 관리합니다.)</p>
       
       <!-- 데모 영상 삽입 -->
       <div class="my-6 rounded-xl border border-slate-200 shadow-sm overflow-hidden bg-white">
@@ -377,53 +368,47 @@ const MANUAL_SECTIONS = [
 
       <h4>🚗 운행 기록 추가</h4>
       <ol>
-        <li><strong>[새 운행기록 추가]</strong> 버튼(PC) 또는 모바일 뷰의 상단 파란색 버튼을 클릭합니다.</li>
-        <li>시스템이 똑똑하게 가장 최근 기록의 '운행 후 계기판 거리'를 새 기록의 <strong>'운행 전' 거리</strong>로 자동 이월시킵니다.</li>
-        <li>현재 날짜와 로그인 사용자 이름이 자동으로 세팅됩니다.</li>
-        <li>운행 목적을 선택/수기입력하고, 운행 종료 후 <strong>계기판 숫자</strong>를 입력하면 주행 거리가 자동 계산됩니다.</li>
+        <li><strong>[+ 새 운행기록 추가]</strong> 버튼(PC) 또는 모바일 뷰의 <strong>[운행 기록 추가]</strong> 버튼을 클릭합니다.</li>
+        <li>가장 최근 실제 저장 기록의 '운행 후 계기판 거리'가 새 기록의 <strong>'운행 전' 거리</strong>로 자동 이월됩니다.</li>
+        <li>현재 날짜와 로그인 사용자 이름이 자동으로 세팅되며, 운행 목적과 운행 종료 후 <strong>계기판 숫자</strong>를 입력하면 주행 거리가 자동 계산됩니다.</li>
       </ol>
 
       <h4>⚡ 충전 기록 추가 (전기차 전용)</h4>
       <ol>
-        <li>초록색 <strong>[충전 기록 추가]</strong> 버튼을 클릭합니다.</li>
-        <li>운행 목적이 자동으로 <code>충전</code>으로 설정되고, <strong>초록색 강조 테마</strong>로 행이 변경되어 구분을 돕습니다.</li>
-        <li>충전 금액과 충전량(kWh)만 입력하면 됩니다.</li>
+        <li>초록색 <strong>[+ 충전 기록 추가]</strong> 버튼을 클릭합니다.</li>
+        <li>운행 목적이 자동으로 <code>충전</code>으로 설정되고, 충전 금액과 충전량(kWh)을 입력할 수 있습니다.</li>
       </ol>
 
       <h4>🖨️ 국세청 양식 연동 출력</h4>
       <ul>
-        <li><strong>[국세청 양식 다운로드]</strong> 버튼 하나로 해당 연도 전체 기록을 <strong>국세청 법인차량 표준 양식 엑셀 파일</strong>로 변환하여 저장합니다.</li>
-        <li>운행 목적에 <code>출/퇴근</code>이 포함된 경우, 엑셀 폼에서 자동으로 '출퇴근 주행거리' 칸으로 정확하게 매핑 분리됩니다.</li>
+        <li><strong>[📊 국세청 양식 다운로드]</strong> 버튼으로 해당 연도 기록을 국세청 업무용승용차 운행기록부 양식으로 다운로드합니다.</li>
+        <li>운행 목적에 <code>출/퇴근</code>이 포함된 경우 '출퇴근 주행거리'로 자동 분리 집계됩니다.</li>
       </ul>
       
       <div class="tip-box">💡 새 운행기록을 추가할 때마다 이전 기록의 계기판 값이 자동 이월되므로, <strong>시간 순서대로 빠짐없이 입력</strong>하는 것이 중요합니다!</div>
-      <div class="warn-box">⚠️ 입력 칸을 채운 뒤 각 행 우측 또는 하단의 <strong>[저장]</strong> 버튼을 꼭 눌러야 데이터베이스에 최종 기록됩니다.</div>
+      <div class="warn-box">⚠️ 입력 칸을 채운 뒤 각 행 우측 또는 카드 하단의 <strong>[저장]</strong> 버튼을 꼭 눌러야 데이터베이스에 최종 기록됩니다.</div>
     `
   },
   {
     id: 'section-settings',
     title: '평가원 관리 및 설정',
     icon: '⚙️',
-    tags: ['설정', '권한', '관리자', '직원', '평가원', '단가', '기준', '비밀번호'],
+    tags: ['설정', '권한', '관리자', '사용자 관리', '지정현황', '장비', '단가', '차량 관리', '유해인자'],
     content: `
-      <p>평가원 관리 및 설정은 <strong>관리자 전용 메뉴</strong>로, 시스템 전반의 기준 정보와 사용자 권한을 관리합니다.</p>
-      <div class="warn-box">⚠️ 이 메뉴는 관리자 권한(이승용, 강경호)에게만 표시됩니다.</div>
-      <h4>직원 관리</h4>
+      <p>평가원 관리 및 설정에서는 <strong>사용자·장비·지정현황·거래처·단가·차량·유해인자</strong> 등 시스템 전반의 기준 정보를 관리합니다.</p>
+      <div class="warn-box">⚠️ <strong>권한 안내</strong>: <strong>[사용자 관리]</strong> 및 <strong>[지정현황]</strong> 탭은 관리자 권한(이승용, 강경호 등)에게만 표시됩니다.</div>
+      <h4>관리자 전용 탭</h4>
       <ul>
-        <li>직원 계정 생성, 수정, 비활성화</li>
-        <li>역할(관리자/일반) 권한 설정</li>
+        <li><strong>사용자 관리</strong>: 신규 사용자 등록(<code>VIP-xxxx</code>), 정보 수정, 직책/권한 설정 및 퇴사 처리(로그인 차단)</li>
+        <li><strong>지정현황</strong>: 지청별 5인 미만/이상 지정 한도 및 변경 이력 관리</li>
       </ul>
-      <h4>시스템 설정</h4>
+      <h4>기준 정보 관리 탭</h4>
       <ul>
-        <li><strong>측정 단가 설정</strong>: 유해인자별 측정 기본 단가를 설정합니다.</li>
-        <li><strong>관리비 기준</strong>: 일반 및 비용지원 관리비 기준을 설정합니다.</li>
-        <li><strong>분석 항목 추가</strong>: 견적 및 측정에서 사용할 분석 항목을 추가/수정합니다.</li>
-        <li><strong>보유장비 관리</strong>: 평가원에서 보유한 장비 목록(예: 소음보정기 등)을 업데이트합니다.</li>
-      </ul>
-      <h4>데이터 관리</h4>
-      <ul>
-        <li>MSDS(물질안전보건자료) DB 관리</li>
-        <li>위험인자 기준치(TWA, STEL) 업데이트</li>
+        <li><strong>보유 장비 현황</strong>: 평가원 보유 장비(고유량·소음기·길에어·7L·저유량 등) 수량 및 시리얼 관리</li>
+        <li><strong>거래처 관리</strong>: 견적/매입 관련 거래처 정보 관리</li>
+        <li><strong>단가 설정</strong>: 6개 하위 탭(<code>기본관리비</code>, <code>분석수수료 (일반)</code>, <code>분석수수료 (비용지원)</code>, <code>엔지니어링 노임</code>, <code>계약단가 (사업장별)</code>, <code>할인단가 (정액)</code>)에서 연도별 단가 관리</li>
+        <li><strong>차량 관리</strong>: 법인 차량(EV 등) 목록 및 계약기간 등록·관리</li>
+        <li><strong>유해인자 관리</strong>: 유해인자 DB 및 채취·분석 기준 관리</li>
       </ul>
       <div class="tip-box">💡 단가나 관리비 기준을 변경하면 이후 신규 작성되는 견적서에만 반영됩니다. 기존 견적에는 영향을 주지 않습니다.</div>
     `
