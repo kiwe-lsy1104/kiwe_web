@@ -37,7 +37,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'https://esm.sh/react@18.2.0';
 import ReactDOM from 'https://esm.sh/react-dom@18.2.0';
 import { Car, BatteryCharging, FileSpreadsheet, Plus, AlertTriangle, ArrowLeft, MonitorSmartphone } from 'https://esm.sh/lucide-react@0.263.1';
-import * as VehicleAPI from './js/vehicle.js';
+import * as VehicleAPI from './js/vehicle.js?v=20261203_01';
 
 const h = React.createElement;
 const fmt = (n) => Number(n || 0).toLocaleString();
@@ -188,13 +188,80 @@ function DrivingCard({ log, onchange, onsave }) {
     );
 }
 
+function MobileEventCard({ evItem, onchange, onsave, ondelete }) {
+    const isAccident = evItem.eventType === '사고';
+    return h('div', {
+        style: {
+            background: isAccident ? '#fff1f2' : '#fffbeb',
+            border: `2px solid ${isAccident ? '#fda4af' : '#fcd34d'}`,
+            borderRadius: 16, padding: 16, marginBottom: 12
+        }
+    },
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                h('span', { style: { fontSize: 18 } }, isAccident ? '🚨' : '🔧'),
+                h('select', {
+                    value: evItem.eventType || '정비',
+                    onChange: ev => onchange(evItem.id, 'eventType', ev.target.value),
+                    style: { border: '1px solid #cbd5e1', borderRadius: 8, padding: '4px 8px', fontWeight: 900, fontSize: 14, background: 'white' }
+                }, (VehicleAPI.VEHICLE_EVENT_TYPES || ['정비', '사고', '검사', '소모품', '기타']).map(t => h('option', { key: t, value: t }, t))),
+                h('input', {
+                    type: 'date', value: evItem.eventDate || '',
+                    onChange: ev => onchange(evItem.id, 'eventDate', ev.target.value),
+                    style: { border: '1px solid #cbd5e1', borderRadius: 8, padding: '4px 6px', fontWeight: 700, fontSize: 13, background: 'white' }
+                })
+            ),
+            h('button', { onClick: () => ondelete(evItem.id), style: { border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 16 } }, '🗑️')
+        ),
+        h('input', {
+            type: 'text', value: evItem.title || '', placeholder: isAccident ? '사고 요약 / 제목 *' : '정비 항목 / 제목 *',
+            onChange: ev => onchange(evItem.id, 'title', ev.target.value),
+            style: { width: '100%', padding: 10, borderRadius: 10, border: '1px solid #cbd5e1', marginBottom: 8, fontWeight: 700, fontSize: 14 }
+        }),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 } },
+            h('input', {
+                type: 'number', value: evItem.odometer ?? '', placeholder: '주행거리(km)',
+                onChange: ev => onchange(evItem.id, 'odometer', ev.target.value),
+                style: { padding: 8, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, fontWeight: 700 }
+            }),
+            h('input', {
+                type: 'number', value: evItem.cost ?? '', placeholder: '비용(원)',
+                onChange: ev => onchange(evItem.id, 'cost', ev.target.value),
+                style: { padding: 8, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, fontWeight: 700, textAlign: 'right' }
+            })
+        ),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 } },
+            h('input', {
+                type: 'text', value: evItem.vendorOrInsurer || '', placeholder: isAccident ? '보험사/공업사' : '정비소/업체',
+                onChange: ev => onchange(evItem.id, 'vendorOrInsurer', ev.target.value),
+                style: { padding: 8, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }
+            }),
+            h('input', {
+                type: 'text', value: evItem.driver || '', placeholder: '담당자/운전자',
+                onChange: ev => onchange(evItem.id, 'driver', ev.target.value),
+                style: { padding: 8, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }
+            })
+        ),
+        h('textarea', {
+            rows: 2, value: evItem.details || '', placeholder: '상세 내역 / 보험처리 / 비고',
+            onChange: ev => onchange(evItem.id, 'details', ev.target.value),
+            style: { width: '100%', padding: 8, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, marginBottom: 10 }
+        }),
+        h('button', {
+            onClick: () => onsave(evItem.id),
+            className: 'btn-tap',
+            style: { width: '100%', padding: '12px 0', background: isAccident ? '#e11d48' : '#d97706', color: 'white', fontWeight: 900, fontSize: 15, borderRadius: 12, border: 'none', cursor: 'pointer' }
+        }, isAccident ? '사고 이력 저장' : '정비 이력 저장')
+    );
+}
+
 // ============================================================
 // [모바일] 스크롤 컨테이너
 // ============================================================
-function MobileUI({ logs, currentMonth, onchange, onsave, onAddDriving, onAddCharge, scrollRef }) {
+function MobileUI({ logs, events, subView, setSubView, eventsTableMissing, currentMonth, onchange, onsave, onAddDriving, onAddCharge, onAddEvent, onEventChange, onEventSave, onEventDelete, scrollRef }) {
     return h('div', { className: 'mobile-scroll', ref: scrollRef },
         // 추가 버튼 2개
-        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 } },
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 } },
             h('button', {
                 onClick: onAddDriving,
                 className: 'btn-tap',
@@ -212,14 +279,38 @@ function MobileUI({ logs, currentMonth, onchange, onsave, onAddDriving, onAddCha
                 h('span', { style: { fontWeight: 900, fontSize: 14 } }, '충전기록 추가')
             )
         ),
-        h('p', { style: { fontWeight: 900, color: '#64748b', fontSize: 13, marginBottom: 8, paddingLeft: 4 } }, `${currentMonth}월 내역 (최신순)`),
-        // 카드 목록
-        logs.length === 0
-            ? h('div', { style: { textAlign: 'center', color: '#94a3b8', padding: '48px 0', fontSize: 14 } }, '운행 내역이 없습니다.')
-            : logs.map(log =>
-                log.purpose === '충전'
-                    ? h(ChargeCard, { key: log.id, log, onchange, onsave })
-                    : h(DrivingCard, { key: log.id, log, onchange, onsave })
+        h('button', {
+            onClick: onAddEvent,
+            className: 'btn-tap',
+            style: { width: '100%', padding: '11px 0', background: '#f59e0b', color: 'white', fontWeight: 900, fontSize: 13, borderRadius: 14, border: 'none', cursor: 'pointer', marginBottom: 12 }
+        }, '🔧 정비 · 🚨 사고 이력 등록'),
+        h('div', { style: { display: 'flex', gap: 6, marginBottom: 12, background: '#e2e8f0', padding: 4, borderRadius: 12 } },
+            h('button', {
+                onClick: () => setSubView('logs'),
+                style: { flex: 1, padding: '7px 0', borderRadius: 9, border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: 12, background: subView === 'logs' ? 'white' : 'transparent', color: subView === 'logs' ? '#0f172a' : '#64748b' }
+            }, `${currentMonth}월 운행·충전 (${logs.length})`),
+            h('button', {
+                onClick: () => setSubView('events'),
+                style: { flex: 1, padding: '7px 0', borderRadius: 9, border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: 12, background: subView === 'events' ? 'white' : 'transparent', color: subView === 'events' ? '#b45309' : '#64748b' }
+            }, `정비·사고 전체 (${events.length})`)
+        ),
+        subView === 'logs'
+            ? (logs.length === 0
+                ? h('div', { style: { textAlign: 'center', color: '#94a3b8', padding: '48px 0', fontSize: 14 } }, '운행 내역이 없습니다.')
+                : logs.map(log =>
+                    log.purpose === '충전'
+                        ? h(ChargeCard, { key: log.id, log, onchange, onsave })
+                        : h(DrivingCard, { key: log.id, log, onchange, onsave })
+                ))
+            : h('div', null,
+                eventsTableMissing && h('div', { style: { background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: 12, borderRadius: 12, fontSize: 12, marginBottom: 10 } },
+                    '⚠️ Supabase에 kiwe_vehicle_events 테이블이 없습니다. SQL 실행 후 사용 가능합니다.'
+                ),
+                events.length === 0
+                    ? h('div', { style: { textAlign: 'center', color: '#94a3b8', padding: '48px 0', fontSize: 14 } }, '등록된 정비 · 사고 이력이 없습니다.')
+                    : events.map(evItem =>
+                        h(MobileEventCard, { key: evItem.id, evItem, onchange: onEventChange, onsave: onEventSave, ondelete: onEventDelete })
+                    )
             )
     );
 }
@@ -227,15 +318,27 @@ function MobileUI({ logs, currentMonth, onchange, onsave, onAddDriving, onAddCha
 // ============================================================
 // PC 그리드
 // ============================================================
-function DataGrid({ logs, onchange, onsave, onAddDriving, onAddCharge }) {
+function DataGrid({ logs, events, subView, setSubView, eventsTableMissing, onchange, onsave, onAddDriving, onAddCharge, onAddEvent, onEventChange, onEventSave, onEventDelete, onExportEvents }) {
     const presets = ['업무용', '측정', '예비조사', '거래처방문', '교육/훈련참석', '출/퇴근', '충전'];
     return h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 } },
-        h('div', { style: { display: 'flex', gap: 10, flexShrink: 0 } },
-            h('button', { onClick: onAddDriving, style: { flex: 1, padding: '10px 0', background: '#2563eb', color: 'white', fontWeight: 900, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 14 } }, '+ 새 운행기록 추가'),
-            h('button', { onClick: onAddCharge, style: { flex: 1, padding: '10px 0', background: '#059669', color: 'white', fontWeight: 900, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 14 } }, '+ 충전 기록 추가')
+        h('div', { style: { display: 'flex', gap: 10, flexShrink: 0, alignItems: 'center' } },
+            h('button', { onClick: () => { setSubView('logs'); onAddDriving(); }, style: { flex: 1, padding: '10px 0', background: '#2563eb', color: 'white', fontWeight: 900, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 14 } }, '+ 새 운행기록 추가'),
+            h('button', { onClick: () => { setSubView('logs'); onAddCharge(); }, style: { flex: 1, padding: '10px 0', background: '#059669', color: 'white', fontWeight: 900, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 14 } }, '+ 충전 기록 추가'),
+            h('button', { onClick: onAddEvent, style: { flex: 1, padding: '10px 0', background: '#d97706', color: 'white', fontWeight: 900, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 14 } }, '+ 정비 · 사고 등록'),
+            h('div', { style: { display: 'flex', background: '#e2e8f0', padding: 3, borderRadius: 10 } },
+                h('button', { onClick: () => setSubView('logs'), style: { padding: '6px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 800, fontSize: 12, background: subView === 'logs' ? 'white' : 'transparent' } }, `운행·충전 (${logs.length})`),
+                h('button', { onClick: () => setSubView('events'), style: { padding: '6px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 800, fontSize: 12, background: subView === 'events' ? 'white' : 'transparent', color: subView === 'events' ? '#b45309' : '#475569' } }, `정비·사고 (${events.length})`)
+            )
+        ),
+        subView === 'events' && eventsTableMissing && h('div', { style: { background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '10px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700 } },
+            '⚠️ Supabase에 kiwe_vehicle_events 테이블이 없습니다. 제공된 SQL을 실행하면 저장/조회가 가능합니다.'
+        ),
+        subView === 'events' && h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+            h('button', { onClick: onExportEvents, style: { padding: '6px 14px', background: '#1e293b', color: 'white', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 12 } }, '정비·사고 이력 엑셀 다운')
         ),
         h('div', { style: { flex: 1, overflow: 'auto', background: 'white', borderRadius: 12, border: '1px solid #e2e8f0' } },
-            h('table', { className: 'w-full data-grid whitespace-nowrap' },
+            subView === 'logs'
+            ? h('table', { className: 'w-full data-grid whitespace-nowrap' },
                 h('thead', null,
                     h('tr', null,
                         h('th', { style: { width: 40 } }, 'No'),
@@ -291,6 +394,45 @@ function DataGrid({ logs, onchange, onsave, onAddDriving, onAddCharge }) {
                     })
                 )
             )
+            : h('table', { className: 'w-full data-grid whitespace-nowrap' },
+                h('thead', null,
+                    h('tr', null,
+                        h('th', { style: { width: 40 } }, 'No'),
+                        h('th', { style: { width: 120 } }, '발생일자'),
+                        h('th', { style: { width: 85 } }, '구분'),
+                        h('th', { style: { width: 90 } }, '담당자'),
+                        h('th', { style: { width: 100 } }, '주행거리(km)'),
+                        h('th', { style: { width: 190 } }, '항목/사고요약 *'),
+                        h('th', { style: { width: 140 } }, '정비소/보험사'),
+                        h('th', { style: { width: 100 } }, '비용(원)'),
+                        h('th', { style: { width: 220 } }, '상세내용/비고'),
+                        h('th', { style: { width: 110 } }, '관리')
+                    )
+                ),
+                h('tbody', null,
+                    events.length === 0 && h('tr', null, h('td', { colSpan: 10, style: { textAlign: 'center', padding: 32, color: '#94a3b8' } }, '등록된 정비·사고 이력이 없습니다.')),
+                    events.map((ev, i) => {
+                        const isAcc = ev.eventType === '사고';
+                        return h('tr', { key: ev.id, style: { background: isAcc ? '#fff1f2' : 'transparent' } },
+                            h('td', { style: { textAlign: 'center', color: '#94a3b8' } }, events.length - i),
+                            h('td', null, h('input', { type: 'date', value: ev.eventDate || '', onChange: e => onEventChange(ev.id, 'eventDate', e.target.value) })),
+                            h('td', null, h('select', { value: ev.eventType || '정비', onChange: e => onEventChange(ev.id, 'eventType', e.target.value), style: { width: '100%', fontWeight: 700, border: 'none', background: 'transparent' } },
+                                (VehicleAPI.VEHICLE_EVENT_TYPES || ['정비', '사고', '검사', '소모품', '기타']).map(t => h('option', { key: t, value: t }, t))
+                            )),
+                            h('td', null, h('input', { type: 'text', value: ev.driver || '', onChange: e => onEventChange(ev.id, 'driver', e.target.value), placeholder: '성명' })),
+                            h('td', null, h('input', { type: 'number', value: ev.odometer ?? '', onChange: e => onEventChange(ev.id, 'odometer', e.target.value), style: { textAlign: 'right' } })),
+                            h('td', null, h('input', { type: 'text', value: ev.title || '', onChange: e => onEventChange(ev.id, 'title', e.target.value), placeholder: '예: 타이어 교체', style: { fontWeight: 700 } })),
+                            h('td', null, h('input', { type: 'text', value: ev.vendorOrInsurer || '', onChange: e => onEventChange(ev.id, 'vendorOrInsurer', e.target.value) })),
+                            h('td', null, h('input', { type: 'number', value: ev.cost ?? 0, onChange: e => onEventChange(ev.id, 'cost', e.target.value), style: { textAlign: 'right', fontWeight: 700 } })),
+                            h('td', null, h('input', { type: 'text', value: ev.details || '', onChange: e => onEventChange(ev.id, 'details', e.target.value) })),
+                            h('td', { style: { textAlign: 'center' } },
+                                h('button', { onClick: () => onEventSave(ev.id), style: { padding: '4px 8px', background: '#1e293b', color: 'white', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, marginRight: 4 } }, '저장'),
+                                h('button', { onClick: () => onEventDelete(ev.id), style: { padding: '4px 8px', background: '#fee2e2', color: '#dc2626', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700 } }, '삭제')
+                            )
+                        );
+                    })
+                )
+            )
         )
     );
 }
@@ -341,6 +483,9 @@ function App() {
     const [vehicles, setVehicles] = useState([]);
     const [selectedVid, setSelectedVid] = useState('');
     const [logs, setLogs] = useState([]);
+    const [events, setEvents] = useState([]);
+    const [eventsTableMissing, setEventsTableMissing] = useState(false);
+    const [subView, setSubView] = useState('logs');
     const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
     const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
 
@@ -357,6 +502,10 @@ function App() {
     useEffect(() => {
         if (selectedVid) {
             VehicleAPI.fetchLogs(selectedVid, currentYear, currentMonth).then(setLogs);
+            VehicleAPI.fetchVehicleEvents(selectedVid).then(res => {
+                setEvents(res.items || []);
+                setEventsTableMissing(Boolean(res.tableMissing));
+            });
         }
     }, [selectedVid, currentYear, currentMonth]);
 
@@ -434,15 +583,68 @@ function App() {
     const handleSave = useCallback((id) => {
         const log = logs.find(l => l.id === id);
         if (!log || !log.date) { alert('날짜를 입력하세요.'); return; }
-        VehicleAPI.upsertLog(log).then(saved => {
+        const payload = { ...log };
+        if (String(payload.id).startsWith('temp_')) delete payload.id;
+        VehicleAPI.upsertLog(payload).then(saved => {
             setLogs(prev => prev.map(l => l.id === id ? saved : l));
             alert('저장되었습니다.');
         }).catch(() => {});
     }, [logs]);
 
+    const addEventRow = useCallback(() => {
+        setSubView('events');
+        const userStr = localStorage.getItem('kiwe_user');
+        const currentUser = userStr ? JSON.parse(userStr).user_name : '';
+        const saved = logs.filter(l => !String(l.id).startsWith('temp_'));
+        const prevDist = saved.length > 0 ? (Number(saved[0].afterDist) || Number(saved[0].beforeDist) || 0) : 0;
+        setEvents(prev => [{
+            id: 'temp_' + Date.now(),
+            vehicleId: selectedVid,
+            eventDate: new Date().toISOString().slice(0, 10),
+            eventType: '정비',
+            driver: currentUser,
+            odometer: prevDist,
+            title: '',
+            vendorOrInsurer: '',
+            cost: 0,
+            nextDueDate: '',
+            nextDueKm: '',
+            details: ''
+        }, ...prev]);
+    }, [logs, selectedVid]);
+
+    const handleEventChange = useCallback((id, field, value) => {
+        setEvents(prev => prev.map(ev => ev.id === id ? { ...ev, [field]: value } : ev));
+    }, []);
+
+    const handleEventSave = useCallback((id) => {
+        const target = events.find(ev => ev.id === id);
+        if (!target || !target.eventDate) return alert('발생일자를 입력하세요.');
+        if (!String(target.title || '').trim()) return alert('정비 항목 또는 사고 제목을 입력하세요.');
+        VehicleAPI.upsertVehicleEvent(target).then(saved => {
+            setEvents(prev => prev.map(ev => ev.id === id ? saved : ev));
+            setEventsTableMissing(false);
+            alert('정비/사고 이력이 저장되었습니다.');
+        }).catch(err => alert(err.message || '저장 오류'));
+    }, [events]);
+
+    const handleEventDelete = useCallback(async (id) => {
+        if (String(id).startsWith('temp_')) {
+            setEvents(prev => prev.filter(ev => ev.id !== id));
+            return;
+        }
+        if (!confirm('이 정비/사고 이력을 삭제하시겠습니까?')) return;
+        const ok = await VehicleAPI.deleteVehicleEvent(id);
+        if (ok) setEvents(prev => prev.filter(ev => ev.id !== id));
+    }, []);
+
     const exportExcel = useCallback(() => {
-        if (activeVehicle) VehicleAPI.exportToExcel(logs, activeVehicle, currentYear);
-    }, [logs, activeVehicle, currentYear]);
+        if (activeVehicle) VehicleAPI.exportToExcel(logs, activeVehicle, currentYear, events);
+    }, [logs, activeVehicle, currentYear, events]);
+
+    const exportEvents = useCallback(() => {
+        if (activeVehicle) VehicleAPI.exportEventsToExcel(events, activeVehicle);
+    }, [events, activeVehicle]);
 
     return h('div', { id: 'app', style: { display: 'flex', flexDirection: 'column', height: '100dvh', width: '100%', overflow: 'hidden' } },
         // 헤더
@@ -488,20 +690,29 @@ function App() {
         h('main', { style: { flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' } },
             isMobile
                 ? h(MobileUI, {
-                    logs, currentMonth,
+                    logs, events, subView, setSubView, eventsTableMissing, currentMonth,
                     onchange: handleChange,
                     onsave: handleSave,
                     onAddDriving: () => addRow('driving'),
                     onAddCharge: () => addRow('charge'),
+                    onAddEvent: addEventRow,
+                    onEventChange: handleEventChange,
+                    onEventSave: handleEventSave,
+                    onEventDelete: handleEventDelete,
                     scrollRef
                   })
                 : h('div', { style: { flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 16, maxWidth: 1400, margin: '0 auto', width: '100%' } },
                     h(DataGrid, {
-                        logs,
+                        logs, events, subView, setSubView, eventsTableMissing,
                         onchange: handleChange,
                         onsave: handleSave,
                         onAddDriving: () => addRow('driving'),
-                        onAddCharge: () => addRow('charge')
+                        onAddCharge: () => addRow('charge'),
+                        onAddEvent: addEventRow,
+                        onEventChange: handleEventChange,
+                        onEventSave: handleEventSave,
+                        onEventDelete: handleEventDelete,
+                        onExportEvents: exportEvents
                     })
                   )
         ),

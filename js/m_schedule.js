@@ -1,5 +1,5 @@
 // m_schedule.js - Mobile Exclusive Logic
-import * as VehicleAPI from './vehicle.js';
+import * as VehicleAPI from './vehicle.js?v=20261203_01';
 
 const SUPABASE_URL = 'https://jztrnwchgxymknjvsbkl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Z8oriOCik8fZlnAMgznUMg_IhmmFQ33';
@@ -677,10 +677,114 @@ window.initVehicleTab = function () {
         );
     });
 
+    // --- 최상위 분리 컴포넌트: 정비/사고 이력 카드 ---
+    const EventCard = React.memo(({ evItem, onChange, onDelete, onSave }) => {
+        const isAccident = evItem.eventType === '사고';
+        const wrapCls = isAccident
+            ? 'bg-rose-50 p-4 rounded-xl shadow-sm border border-rose-200 mb-4'
+            : 'bg-amber-50 p-4 rounded-xl shadow-sm border border-amber-200 mb-4';
+        const accentText = isAccident ? 'text-rose-800' : 'text-amber-800';
+        const btnCls = isAccident
+            ? 'w-full py-3.5 bg-rose-600 text-white font-black rounded-xl mt-2 active:scale-95 transition-transform hover:bg-rose-700'
+            : 'w-full py-3.5 bg-amber-600 text-white font-black rounded-xl mt-2 active:scale-95 transition-transform hover:bg-amber-700';
+
+        return e('div', { className: wrapCls },
+            e('div', { className: 'flex justify-between items-center mb-3 border-b border-black/10 pb-2 gap-2' },
+                e('div', { className: 'flex items-center gap-2' },
+                    e('span', { className: 'text-lg' }, isAccident ? '🚨' : '🔧'),
+                    e('select', {
+                        value: evItem.eventType || '정비',
+                        onChange: ev => onChange('eventType', ev.target.value),
+                        className: `font-black bg-white border border-slate-200 rounded-lg px-2 py-1 text-sm outline-none ${accentText}`,
+                    },
+                        (VehicleAPI.VEHICLE_EVENT_TYPES || ['정비', '사고', '검사', '소모품', '기타']).map(t =>
+                            e('option', { key: t, value: t }, t)
+                        )
+                    ),
+                    e('input', {
+                        type: 'date',
+                        value: evItem.eventDate || '',
+                        onChange: ev => onChange('eventDate', ev.target.value),
+                        className: `font-bold bg-transparent outline-none text-sm ${accentText}`,
+                    })
+                ),
+                e('button', { onClick: onDelete, className: 'p-1 text-slate-400 hover:text-red-500 transition-colors' }, '🗑️')
+            ),
+            e('div', { className: 'space-y-2.5' },
+                e('div', { className: 'bg-white p-3 rounded-lg border border-slate-200' },
+                    e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, isAccident ? '사고 요약 / 제목 *' : '정비 항목 / 제목 *'),
+                    e('input', {
+                        type: 'text',
+                        value: evItem.title || '',
+                        placeholder: isAccident ? '예: 후면 범퍼 접촉사고' : '예: 타이어 교체 / 정기검사',
+                        onChange: ev => onChange('title', ev.target.value),
+                        className: 'w-full bg-transparent font-bold text-sm outline-none text-slate-800',
+                    })
+                ),
+                e('div', { className: 'grid grid-cols-2 gap-2' },
+                    e('div', { className: 'bg-white p-2.5 rounded-lg border border-slate-200' },
+                        e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, '주행거리 (km)'),
+                        e('input', {
+                            type: 'number',
+                            value: evItem.odometer ?? '',
+                            onChange: ev => onChange('odometer', ev.target.value),
+                            className: 'w-full bg-transparent font-bold text-sm outline-none',
+                        })
+                    ),
+                    e('div', { className: 'bg-white p-2.5 rounded-lg border border-slate-200' },
+                        e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, '발생 비용 (원)'),
+                        e('input', {
+                            type: 'number',
+                            value: evItem.cost ?? '',
+                            onChange: ev => onChange('cost', ev.target.value),
+                            placeholder: '0',
+                            className: 'w-full bg-transparent font-bold text-sm outline-none text-right',
+                        })
+                    )
+                ),
+                e('div', { className: 'grid grid-cols-2 gap-2' },
+                    e('div', { className: 'bg-white p-2.5 rounded-lg border border-slate-200' },
+                        e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, isAccident ? '보험사 / 공업사' : '정비소 / 업체'),
+                        e('input', {
+                            type: 'text',
+                            value: evItem.vendorOrInsurer || '',
+                            onChange: ev => onChange('vendorOrInsurer', ev.target.value),
+                            placeholder: '선택 입력',
+                            className: 'w-full bg-transparent font-bold text-sm outline-none',
+                        })
+                    ),
+                    e('div', { className: 'bg-white p-2.5 rounded-lg border border-slate-200' },
+                        e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, '담당자/운전자'),
+                        e('input', {
+                            type: 'text',
+                            value: evItem.driver || '',
+                            onChange: ev => onChange('driver', ev.target.value),
+                            className: 'w-full bg-transparent font-bold text-sm outline-none',
+                        })
+                    )
+                ),
+                e('div', { className: 'bg-white p-2.5 rounded-lg border border-slate-200' },
+                    e('label', { className: 'block text-[11px] text-slate-500 font-bold mb-1' }, '상세 내용 / 비고'),
+                    e('textarea', {
+                        rows: 2,
+                        value: evItem.details || '',
+                        placeholder: '수리 내역, 보험 처리 여부, 차기 교체 참고 등',
+                        onChange: ev => onChange('details', ev.target.value),
+                        className: 'w-full bg-transparent text-sm outline-none resize-none',
+                    })
+                ),
+                e('button', { onClick: onSave, className: btnCls }, isAccident ? '사고 이력 저장하기' : '정비 이력 저장하기')
+            )
+        );
+    });
+
     function MobileVehicleUI() {
         const [vehicles, setVehicles] = useState([]);
         const [selectedVid, setSelectedVid] = useState('');
         const [logs, setLogs] = useState([]);
+        const [events, setEvents] = useState([]);
+        const [eventsTableMissing, setEventsTableMissing] = useState(false);
+        const [subView, setSubView] = useState('logs'); // 'logs' | 'events'
         const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
         const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
         const { useRef, useCallback } = React;
@@ -696,6 +800,10 @@ window.initVehicleTab = function () {
         useEffect(() => {
             if (selectedVid) {
                 VehicleAPI.fetchLogs(selectedVid, currentYear, currentMonth).then(setLogs);
+                VehicleAPI.fetchVehicleEvents(selectedVid).then(res => {
+                    setEvents(res.items || []);
+                    setEventsTableMissing(Boolean(res.tableMissing));
+                });
             }
         }, [selectedVid, currentYear, currentMonth]);
 
@@ -703,6 +811,7 @@ window.initVehicleTab = function () {
         const stats = useMemo(() => VehicleAPI.calculateStats(logs), [logs]);
 
         const handleAddRow = useCallback(async (type = 'drive') => {
+            setSubView('logs');
             const userStr = localStorage.getItem('kiwe_user');
             const currentUser = userStr ? JSON.parse(userStr).user_name : '';
             
@@ -734,6 +843,35 @@ window.initVehicleTab = function () {
             }, 80);
         }, [logs, selectedVid, currentYear, currentMonth]);
 
+        const handleAddEvent = useCallback(() => {
+            setSubView('events');
+            const userStr = localStorage.getItem('kiwe_user');
+            const currentUser = userStr ? JSON.parse(userStr).user_name : '';
+            const savedLogs = logs.filter(l => !String(l.id).startsWith('temp_'));
+            const prevDist = savedLogs.length > 0 ? (Number(savedLogs[0].afterDist) || Number(savedLogs[0].beforeDist) || 0) : 0;
+            const todayStr = new Date().toISOString().slice(0, 10);
+
+            const newEv = {
+                id: 'temp_' + Date.now(),
+                vehicleId: selectedVid,
+                eventDate: todayStr,
+                eventType: '정비',
+                driver: currentUser,
+                odometer: prevDist,
+                title: '',
+                vendorOrInsurer: '',
+                cost: 0,
+                nextDueDate: '',
+                nextDueKm: '',
+                details: '',
+            };
+            setEvents(prev => [newEv, ...prev]);
+            setTimeout(() => {
+                if (scrollRef.current) scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+                else window.scrollTo({ top: 0, behavior: 'smooth' });
+            }, 80);
+        }, [logs, selectedVid]);
+
         const handleDeleteLog = useCallback(async (id) => {
             if (String(id).startsWith('temp_')) {
                 setLogs(prev => prev.filter(l => l.id !== id));
@@ -752,11 +890,47 @@ window.initVehicleTab = function () {
         const handleRefresh = useCallback(() => {
             if (selectedVid) {
                 VehicleAPI.fetchLogs(selectedVid, currentYear, currentMonth).then(setLogs);
+                VehicleAPI.fetchVehicleEvents(selectedVid).then(res => {
+                    setEvents(res.items || []);
+                    setEventsTableMissing(Boolean(res.tableMissing));
+                });
             }
         }, [selectedVid, currentYear, currentMonth]);
 
         const handleChange = useCallback((id, field, value) => {
             setLogs(prev => prev.map(l => l.id === id ? { ...l, [field]: value } : l));
+        }, []);
+
+        const handleEventChange = useCallback((id, field, value) => {
+            setEvents(prev => prev.map(ev => ev.id === id ? { ...ev, [field]: value } : ev));
+        }, []);
+
+        const handleSaveEvent = useCallback((id) => {
+            const target = events.find(ev => ev.id === id);
+            if (!target || !target.eventDate) return alert('발생일자를 입력하세요.');
+            if (!String(target.title || '').trim()) return alert('정비 항목 또는 사고 제목을 입력하세요.');
+            VehicleAPI.upsertVehicleEvent(target).then(savedEv => {
+                setEvents(prev => prev.map(ev => ev.id === id ? savedEv : ev));
+                setEventsTableMissing(false);
+                alert('정비/사고 이력이 저장되었습니다.');
+            }).catch(err => {
+                alert(err.message || '저장 중 오류가 발생했습니다.');
+            });
+        }, [events]);
+
+        const handleDeleteEvent = useCallback(async (id) => {
+            if (String(id).startsWith('temp_')) {
+                setEvents(prev => prev.filter(ev => ev.id !== id));
+                return;
+            }
+            if (!confirm('이 정비/사고 이력을 삭제하시겠습니까?')) return;
+            const ok = await VehicleAPI.deleteVehicleEvent(id);
+            if (ok) {
+                setEvents(prev => prev.filter(ev => ev.id !== id));
+                alert('삭제되었습니다.');
+            } else {
+                alert('삭제 중 오류가 발생했습니다.');
+            }
         }, []);
 
         const handleSave = useCallback((id) => {
@@ -792,7 +966,7 @@ window.initVehicleTab = function () {
 
         return e('div', { className: 'flex flex-col h-full bg-slate-50 relative' },
             e(HeaderSelector),
-            e('div', { className: 'grid grid-cols-2 gap-3 mb-6 relative z-10' },
+            e('div', { className: 'grid grid-cols-2 gap-3 mb-2.5 relative z-10' },
                 e('button', { onClick: () => handleAddRow('drive'), className: 'flex flex-col items-center justify-center p-4 bg-blue-600 text-white rounded-2xl shadow-lg gap-2 active:scale-95 transition-transform' },
                     e('span', { className: 'text-2xl' }, '🚗'),
                     e('span', { className: 'font-black text-sm' }, '운행 기록 추가')
@@ -802,21 +976,48 @@ window.initVehicleTab = function () {
                     e('span', { className: 'font-black text-sm' }, '충전/주유 기록')
                 )
             ),
-            e('h3', { className: 'font-black text-slate-700 mb-3 ml-1 flex items-center justify-between' }, 
-                `${currentMonth}월 상세 내역 (v4)`,
-                e('div', { className: 'flex items-center gap-2' },
-                    e('button', { onClick: handleRefresh, className: 'p-2 text-indigo-500 bg-indigo-50 rounded-lg active:scale-95 transition-all' }, '🔄'),
-                    e('span', { className: 'text-xs text-slate-400 bg-slate-100 px-2 py-1 rounded-md' }, `총 ${logs.length}건`)
-                )
+            e('button', {
+                onClick: handleAddEvent,
+                className: 'w-full mb-4 py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow font-black text-xs flex items-center justify-center gap-2 active:scale-95 transition-transform relative z-10'
+            }, '🔧 정비 · 🚨 사고 이력 등록'),
+            e('div', { className: 'flex items-center justify-between mb-3 px-1 gap-2' },
+                e('div', { className: 'flex bg-slate-200/80 p-1 rounded-xl text-xs font-black' },
+                    e('button', {
+                        onClick: () => setSubView('logs'),
+                        className: `px-3 py-1.5 rounded-lg transition-colors ${subView === 'logs' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`
+                    }, `${currentMonth}월 운행·충전 (${logs.length})`),
+                    e('button', {
+                        onClick: () => setSubView('events'),
+                        className: `px-3 py-1.5 rounded-lg transition-colors ${subView === 'events' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500'}`
+                    }, `정비·사고 전체 (${events.length})`)
+                ),
+                e('button', { onClick: handleRefresh, className: 'p-2 text-indigo-500 bg-indigo-50 rounded-lg active:scale-95 transition-all text-xs' }, '🔄')
             ),
             e('div', { ref: scrollRef, className: 'flex-1 overflow-y-auto pb-40 no-scrollbar relative z-0' },
-                logs.length === 0 
-                  ? e('div', { className: 'text-center text-slate-400 py-10' }, '해당 월의 운행 내역이 없습니다.') 
-                  : logs.map(log => 
-                      log.purpose === '충전' 
-                          ? e(ChargeCard, { key: log.id, log, activeVehicle, onChange: (field, val) => handleChange(log.id, field, val), onDelete: () => handleDeleteLog(log.id), onSave: () => handleSave(log.id) })
-                          : e(DrivingCard, { key: log.id, log, activeVehicle, onChange: (field, val) => handleChange(log.id, field, val), onDelete: () => handleDeleteLog(log.id), onSave: () => handleSave(log.id) })
-                  )
+                subView === 'logs'
+                    ? (logs.length === 0
+                        ? e('div', { className: 'text-center text-slate-400 py-10' }, '해당 월의 운행 내역이 없습니다.')
+                        : logs.map(log =>
+                            log.purpose === '충전'
+                                ? e(ChargeCard, { key: log.id, log, activeVehicle, onChange: (field, val) => handleChange(log.id, field, val), onDelete: () => handleDeleteLog(log.id), onSave: () => handleSave(log.id) })
+                                : e(DrivingCard, { key: log.id, log, activeVehicle, onChange: (field, val) => handleChange(log.id, field, val), onDelete: () => handleDeleteLog(log.id), onSave: () => handleSave(log.id) })
+                        ))
+                    : e('div', null,
+                        eventsTableMissing && e('div', { className: 'bg-amber-50 border border-amber-300 text-amber-900 text-xs rounded-xl p-3 mb-3 font-medium' },
+                            '⚠️ Supabase에 kiwe_vehicle_events 테이블이 아직 생성되지 않았습니다. SQL 실행 후 저장이 가능합니다.'
+                        ),
+                        events.length === 0
+                            ? e('div', { className: 'text-center text-slate-400 py-10 text-sm' }, '등록된 정비 · 사고 이력이 없습니다.')
+                            : events.map(evItem =>
+                                e(EventCard, {
+                                    key: evItem.id,
+                                    evItem,
+                                    onChange: (field, val) => handleEventChange(evItem.id, field, val),
+                                    onDelete: () => handleDeleteEvent(evItem.id),
+                                    onSave: () => handleSaveEvent(evItem.id),
+                                })
+                            )
+                    )
             ),
             // Footer Stats Stick to bottom
             e('div', { className: 'fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 text-white p-4 shadow-[0_-10px_20px_rgba(0,0,0,0.1)] z-20 pb-8 pt-4 rounded-t-3xl max-w-lg mx-auto' },

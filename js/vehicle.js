@@ -219,8 +219,111 @@ export function calculateStats(logs) {
     return { totalDist, totalCharge, totalToll, efficiency };
 }
 
+export const VEHICLE_EVENT_TYPES = ['정비', '사고', '검사', '소모품', '기타'];
+
+function isMissingEventsTableError(error) {
+    const msg = String(error?.message || '').toLowerCase();
+    const code = String(error?.code || '');
+    return code === '42P01' || code === 'PGRST205' || msg.includes('kiwe_vehicle_events') || msg.includes('does not exist') || msg.includes('schema cache');
+}
+
+function mapEventRow(row) {
+    return {
+        id: row.id,
+        vehicleId: row.vehicle_id,
+        eventDate: row.event_date || '',
+        eventType: row.event_type || '정비',
+        driver: row.driver || '',
+        odometer: row.odometer ?? '',
+        title: row.title || '',
+        vendorOrInsurer: row.vendor_or_insurer || '',
+        cost: row.cost ?? 0,
+        nextDueDate: row.next_due_date || '',
+        nextDueKm: row.next_due_km ?? '',
+        details: row.details || '',
+    };
+}
+
+// 차량 정비·사고 이력 조회 (전체 기간 최신순)
+export async function fetchVehicleEvents(vehicleId) {
+    const sb = getSupabase();
+    if (!sb || !vehicleId) return { items: [], tableMissing: false };
+    const { data, error } = await sb
+        .from('kiwe_vehicle_events')
+        .select('*')
+        .eq('vehicle_id', String(vehicleId).trim())
+        .order('event_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        if (isMissingEventsTableError(error)) {
+            return { items: [], tableMissing: true };
+        }
+        console.error('fetchVehicleEvents error:', error);
+        return { items: [], tableMissing: false };
+    }
+    return { items: (data || []).map(mapEventRow), tableMissing: false };
+}
+
+// 차량 정비·사고 이력 저장/수정
+export async function upsertVehicleEvent(ev) {
+    const sb = getSupabase();
+    if (!sb) {
+        alert('시스템 오류: 데이터베이스 연결에 실패했습니다.');
+        return ev;
+    }
+
+    const title = String(ev.title || '').trim();
+    if (!title) {
+        throw new Error('정비 항목 또는 사고 제목을 입력해주세요.');
+    }
+
+    const payload = {
+        vehicle_id: String(ev.vehicleId || '').trim(),
+        event_date: ev.eventDate,
+        event_type: ev.eventType || '정비',
+        driver: ev.driver || '',
+        odometer: Number(ev.odometer) || 0,
+        title,
+        vendor_or_insurer: ev.vendorOrInsurer || '',
+        cost: Number(ev.cost) || 0,
+        next_due_date: ev.nextDueDate || null,
+        next_due_km: ev.nextDueKm !== '' && ev.nextDueKm !== null && ev.nextDueKm !== undefined ? Number(ev.nextDueKm) : null,
+        details: ev.details || '',
+    };
+
+    const isNew = !ev.id || String(ev.id).startsWith('temp_');
+    const query = isNew
+        ? sb.from('kiwe_vehicle_events').insert([payload]).select().single()
+        : sb.from('kiwe_vehicle_events').update(payload).eq('id', ev.id).select().single();
+
+    const { data, error } = await query;
+    if (error) {
+        if (isMissingEventsTableError(error)) {
+            throw new Error('Supabase에 kiwe_vehicle_events 테이블이 없습니다. 제공된 SQL을 먼저 실행해주세요.');
+        }
+        throw error;
+    }
+    return mapEventRow(data);
+}
+
+// 차량 정비·사고 이력 삭제
+export async function deleteVehicleEvent(eventId) {
+    const sb = getSupabase();
+    if (!sb || !eventId || String(eventId).startsWith('temp_')) return true;
+    const { error } = await sb
+        .from('kiwe_vehicle_events')
+        .delete()
+        .eq('id', eventId);
+    if (error) {
+        console.error('deleteVehicleEvent error:', error);
+        return false;
+    }
+    return true;
+}
+
 // 국세청 업무용승용차 운행기록부 양식 (엑셀/CSV) 변환
-export function exportToExcel(logs, vehicleInfo, year) {
+export function exportToExcel(logs, vehicleInfo, year, events = []) {
     if (!window.XLSX) {
         alert('Excel 라이브러리가 로드되지 않았습니다.');
         return;
@@ -301,8 +404,82 @@ export function exportToExcel(logs, vehicleInfo, year) {
 
     XLSX.utils.book_append_sheet(wb, ws, "운행기록부");
 
+    if (Array.isArray(events) && events.length > 0) {
+        const evRows = [
+            [`[${vehicleInfo.name} (${vehicleInfo.id}) 정비 · 사고 이력]`],
+            [],
+            ["발생일자", "구분", "담당자/운전자", "주행거리(km)", "항목/제목", "정비소/보험사", "비용(원)", "차기점검일", "차기주행거리(km)", "상세내역/비고"],
+        ];
+        let totalCost = 0;
+        events.forEach(ev => {
+            const c = Number(ev.cost) || 0;
+            totalCost += c;
+            evRows.push([
+                ev.eventDate || '',
+                ev.eventType || '',
+                ev.driver || '',
+                Number(ev.odometer) || 0,
+                ev.title || '',
+                ev.vendorOrInsurer || '',
+                c,
+                ev.nextDueDate || '',
+                ev.nextDueKm || '',
+                ev.details || '',
+            ]);
+        });
+        evRows.push(["합계", "", "", "", "", "", totalCost, "", "", ""]);
+        const wsEv = XLSX.utils.aoa_to_sheet(evRows);
+        wsEv['!cols'] = [
+            { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 24 },
+            { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 36 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsEv, "정비_사고이력");
+    }
+
     // 6. 파일 다운로드
     XLSX.writeFile(wb, `운행기록부_${vehicleInfo.id}_${year}.xlsx`);
+}
+
+export function exportEventsToExcel(events, vehicleInfo) {
+    if (!window.XLSX) {
+        alert('Excel 라이브러리가 로드되지 않았습니다.');
+        return;
+    }
+    if (!events || events.length === 0) {
+        alert('다운로드할 정비/사고 이력이 없습니다.');
+        return;
+    }
+    const wb = XLSX.utils.book_new();
+    const rows = [
+        [`[${vehicleInfo?.name || ''} (${vehicleInfo?.id || ''}) 차량 정비·사고 통합 이력]`],
+        [],
+        ["발생일자", "구분", "담당자/운전자", "주행거리(km)", "항목/제목", "정비소/보험사", "비용(원)", "차기점검일", "차기주행거리(km)", "상세내역/비고"],
+    ];
+    let totalCost = 0;
+    events.forEach(ev => {
+        const c = Number(ev.cost) || 0;
+        totalCost += c;
+        rows.push([
+            ev.eventDate || '',
+            ev.eventType || '',
+            ev.driver || '',
+            Number(ev.odometer) || 0,
+            ev.title || '',
+            ev.vendorOrInsurer || '',
+            c,
+            ev.nextDueDate || '',
+            ev.nextDueKm || '',
+            ev.details || '',
+        ]);
+    });
+    rows.push(["합계", "", "", "", "", "", totalCost, "", "", ""]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [
+        { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 24 },
+        { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 36 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, "정비_사고이력");
+    XLSX.writeFile(wb, `차량_정비사고이력_${vehicleInfo?.id || 'vehicle'}.xlsx`);
 }
 
 // 특정 차량의 마지막 누적 주행거리 가져오기
