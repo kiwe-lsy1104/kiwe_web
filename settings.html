@@ -62,7 +62,7 @@
         const { useState, useEffect, useMemo } = React;
         const e = React.createElement;
         import * as XLSX from 'https://esm.sh/xlsx@0.18.5';
-        import * as VehicleAPI from './js/vehicle.js';
+        import * as VehicleAPI from './js/vehicle.js?v=20261203_01';
         import HazardManagement from './js/hazard_management.js';
 
         let supabase;
@@ -2204,6 +2204,8 @@
             // Logs State
             const [selectedVid, setSelectedVid] = useState('');
             const [logs, setLogs] = useState([]);
+            const [events, setEvents] = useState([]);
+            const [eventsTableMissing, setEventsTableMissing] = useState(false);
             const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
             const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
 
@@ -2212,8 +2214,14 @@
             }, []);
 
             useEffect(() => {
-                if (viewMode === 'logs' && selectedVid) {
-                    VehicleAPI.fetchLogs(selectedVid, currentYear, currentMonth).then(setLogs);
+                if ((viewMode === 'logs' || viewMode === 'events') && selectedVid) {
+                    if (viewMode === 'logs') {
+                        VehicleAPI.fetchLogs(selectedVid, currentYear, currentMonth).then(setLogs);
+                    }
+                    VehicleAPI.fetchVehicleEvents(selectedVid).then(res => {
+                        setEvents(res.items || []);
+                        setEventsTableMissing(Boolean(res.tableMissing));
+                    });
                 }
             }, [viewMode, selectedVid, currentYear, currentMonth]);
 
@@ -2300,8 +2308,58 @@
 
             const exportExcel = () => {
                 if (!activeVehicle) return;
-                VehicleAPI.exportToExcel(logs, activeVehicle, currentYear);
+                VehicleAPI.exportToExcel(logs, activeVehicle, currentYear, events);
             };
+
+            const handleAddEvent = () => {
+                const newEv = {
+                    id: 'temp_' + Date.now(),
+                    vehicleId: selectedVid,
+                    eventDate: new Date().toISOString().slice(0, 10),
+                    eventType: '정비',
+                    driver: '',
+                    odometer: logs.length > 0 ? (Number(logs[0].afterDist) || Number(logs[0].beforeDist) || 0) : 0,
+                    title: '',
+                    vendorOrInsurer: '',
+                    cost: 0,
+                    nextDueDate: '',
+                    nextDueKm: '',
+                    details: ''
+                };
+                setEvents(prev => [newEv, ...prev]);
+            };
+
+            const handleEventChange = (index, field, value) => {
+                setEvents(prev => prev.map((ev, idx) => idx === index ? { ...ev, [field]: value } : ev));
+            };
+
+            const handleSaveEvent = (index) => {
+                const ev = events[index];
+                if (!ev || !ev.eventDate) return alert('발생일자를 입력하세요.');
+                if (!String(ev.title || '').trim()) return alert('정비 항목 또는 사고 제목을 입력하세요.');
+                VehicleAPI.upsertVehicleEvent(ev).then(saved => {
+                    setEvents(prev => prev.map((item, idx) => idx === index ? saved : item));
+                    setEventsTableMissing(false);
+                    alert('정비/사고 이력이 저장되었습니다.');
+                }).catch(err => alert(err.message || '저장 오류'));
+            };
+
+            const handleDeleteEvent = async (index) => {
+                const ev = events[index];
+                if (!ev) return;
+                if (String(ev.id).startsWith('temp_')) {
+                    setEvents(prev => prev.filter((_, idx) => idx !== index));
+                    return;
+                }
+                if (!confirm('이 정비/사고 이력을 삭제하시겠습니까?')) return;
+                const ok = await VehicleAPI.deleteVehicleEvent(ev.id);
+                if (ok) {
+                    setEvents(prev => prev.filter((_, idx) => idx !== index));
+                    alert('삭제되었습니다.');
+                }
+            };
+
+            const totalEventCost = useMemo(() => events.reduce((s, x) => s + (Number(x.cost) || 0), 0), [events]);
 
             const fmtNum = (n) => Number(n||0).toLocaleString();
 
@@ -2311,18 +2369,26 @@
                     React.createElement('div', { className: 'space-y-1' },
                         React.createElement('h2', { className: 'text-2xl font-black text-slate-800' }, '차량 관리'),
                         React.createElement('p', { className: 'text-slate-500 font-medium' }, 
-                            viewMode === 'list' ? '법인 차량의 목록, 계약기간, 차종 등을 관리합니다.' : '법인 차량의 운행 일지 및 차계부를 관리하고 출력합니다.'
+                            viewMode === 'list'
+                                ? '법인 차량의 목록, 계약기간, 차종 등을 관리합니다.'
+                                : viewMode === 'events'
+                                    ? '차량별 정비, 소모품 교체, 정기검사 및 사고/보험처리 이력을 관리합니다.'
+                                    : '법인 차량의 운행 일지 및 차계부를 관리하고 출력합니다.'
                         )
                     ),
                     React.createElement('div', { className: 'flex bg-slate-100 p-1 rounded-xl shadow-inner' },
                         React.createElement('button', { 
                             onClick: () => setViewMode('list'), 
-                            className: `px-6 py-2 rounded-lg font-bold text-sm transition-all ${viewMode === 'list' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}` 
+                            className: `px-5 py-2 rounded-lg font-bold text-sm transition-all ${viewMode === 'list' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}` 
                         }, '차량 등록 현황'),
                         React.createElement('button', { 
                             onClick: () => setViewMode('logs'), 
-                            className: `px-6 py-2 rounded-lg font-bold text-sm transition-all ${viewMode === 'logs' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}` 
-                        }, '차계부 (운행일지)')
+                            className: `px-5 py-2 rounded-lg font-bold text-sm transition-all ${viewMode === 'logs' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}` 
+                        }, '차계부 (운행일지)'),
+                        React.createElement('button', { 
+                            onClick: () => setViewMode('events'), 
+                            className: `px-5 py-2 rounded-lg font-bold text-sm transition-all ${viewMode === 'events' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}` 
+                        }, '정비 · 사고 이력')
                     )
                 ),
 
@@ -2498,6 +2564,79 @@
                             React.createElement('div', { className: 'flex flex-col' }, React.createElement('span', { className: 'text-[10px] text-slate-400 font-bold' }, activeVehicle?.type === 'EV' ? '충전금액' : '유류금액'), React.createElement('span', { className: 'text-lg font-black text-emerald-400' }, '₩', fmtNum(stats.totalCharge))),
                             React.createElement('div', { className: 'flex flex-col' }, React.createElement('span', { className: 'text-[10px] text-slate-400 font-bold' }, '통행/주차'), React.createElement('span', { className: 'text-lg font-black' }, '₩', fmtNum(stats.totalToll))),
                             activeVehicle?.type === 'EV' && React.createElement('div', { className: 'flex flex-col' }, React.createElement('span', { className: 'text-[10px] text-slate-400 font-bold' }, '전비 (km/kWh)'), React.createElement('span', { className: 'text-lg font-black text-amber-300' }, stats.efficiency))
+                        )
+                    )
+                ),
+
+                // View: Vehicle Repair & Accident Events
+                viewMode === 'events' && React.createElement('div', { className: 'bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col h-[620px]' },
+                    React.createElement('div', { className: 'bg-slate-50 p-4 border-b flex flex-wrap justify-between items-center gap-3 z-10' },
+                        React.createElement('div', { className: 'flex gap-3 items-center' },
+                            React.createElement('select', { value: selectedVid, onChange: e => setSelectedVid(e.target.value), className: 'p-2 border rounded-lg font-bold outline-none focus:ring-2 focus:ring-amber-500' },
+                                vehicles.map(v => React.createElement('option', { key: v.id, value: v.id }, `[${v.type}] ${v.name} - ${v.id}`))
+                            ),
+                            React.createElement('button', { onClick: handleAddEvent, className: 'flex items-center gap-1 text-white bg-amber-600 hover:bg-amber-700 px-4 py-2 rounded-lg font-bold text-sm shadow-sm' },
+                                '+ 정비·사고 등록'
+                            )
+                        ),
+                        React.createElement('button', {
+                            onClick: () => VehicleAPI.exportEventsToExcel(events, activeVehicle),
+                            className: 'flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg font-bold text-sm shadow-md'
+                        }, '정비·사고 이력 엑셀 다운로드')
+                    ),
+                    eventsTableMissing && React.createElement('div', { className: 'bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs font-bold text-amber-900' },
+                        '⚠️ Supabase에 kiwe_vehicle_events 테이블이 아직 없습니다. 안내드린 SQL 실행 후 저장/조회가 활성화됩니다.'
+                    ),
+                    React.createElement('div', { className: 'flex-1 overflow-auto' },
+                        React.createElement('table', { className: 'w-full text-xs whitespace-nowrap', style: { borderCollapse: 'collapse' } },
+                            React.createElement('thead', null, React.createElement('tr', { className: 'bg-white border-b sticky top-0 z-10 shadow-sm' },
+                                React.createElement('th', { className: 'p-2.5 w-10 text-center', style: { border: '1px solid #e2e8f0' } }, 'No'),
+                                React.createElement('th', { className: 'p-2.5 w-32', style: { border: '1px solid #e2e8f0' } }, '발생일자'),
+                                React.createElement('th', { className: 'p-2.5 w-24', style: { border: '1px solid #e2e8f0' } }, '구분'),
+                                React.createElement('th', { className: 'p-2.5 w-24', style: { border: '1px solid #e2e8f0' } }, '담당자'),
+                                React.createElement('th', { className: 'p-2.5 w-24', style: { border: '1px solid #e2e8f0' } }, '주행거리(km)'),
+                                React.createElement('th', { className: 'p-2.5 w-48', style: { border: '1px solid #e2e8f0' } }, '항목 / 사고요약 *'),
+                                React.createElement('th', { className: 'p-2.5 w-36', style: { border: '1px solid #e2e8f0' } }, '정비소 / 보험사'),
+                                React.createElement('th', { className: 'p-2.5 w-28', style: { border: '1px solid #e2e8f0' } }, '비용(원)'),
+                                React.createElement('th', { className: 'p-2.5 w-32', style: { border: '1px solid #e2e8f0' } }, '차기점검일'),
+                                React.createElement('th', { className: 'p-2.5 w-24', style: { border: '1px solid #e2e8f0' } }, '차기(km)'),
+                                React.createElement('th', { className: 'p-2.5 w-56', style: { border: '1px solid #e2e8f0' } }, '상세내용 / 비고'),
+                                React.createElement('th', { className: 'p-2.5 w-28', style: { border: '1px solid #e2e8f0' } }, '관리')
+                            )),
+                            React.createElement('tbody', null,
+                                events.length === 0 && React.createElement('tr', null, React.createElement('td', { colSpan: 12, className: 'text-center py-16 text-slate-400 font-bold' }, '등록된 정비·사고 이력이 없습니다. 상단 [+ 정비·사고 등록] 버튼을 눌러 추가하세요.')),
+                                events.map((ev, i) => {
+                                    const cls = 'w-full bg-transparent border-none p-1.5 outline-none focus:bg-amber-50';
+                                    const isAcc = ev.eventType === '사고';
+                                    return React.createElement('tr', { key: ev.id || i, className: isAcc ? 'bg-rose-50/50 border-b' : 'hover:bg-slate-50 border-b' },
+                                        React.createElement('td', { className: 'text-center text-slate-400', style: { border: '1px solid #e2e8f0' } }, events.length - i),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'date', value: ev.eventDate || '', onChange: e => handleEventChange(i, 'eventDate', e.target.value), className: cls })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('select', { value: ev.eventType || '정비', onChange: e => handleEventChange(i, 'eventType', e.target.value), className: cls + ' font-bold' },
+                                            (VehicleAPI.VEHICLE_EVENT_TYPES || ['정비', '사고', '검사', '소모품', '기타']).map(t => React.createElement('option', { key: t, value: t }, t))
+                                        )),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'text', value: ev.driver || '', onChange: e => handleEventChange(i, 'driver', e.target.value), className: cls, placeholder: '성명' })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'number', value: ev.odometer ?? '', onChange: e => handleEventChange(i, 'odometer', e.target.value), className: cls + ' text-right' })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'text', value: ev.title || '', onChange: e => handleEventChange(i, 'title', e.target.value), className: cls + ' font-bold', placeholder: '예: 타이어 교체 / 접촉사고' })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'text', value: ev.vendorOrInsurer || '', onChange: e => handleEventChange(i, 'vendorOrInsurer', e.target.value), className: cls })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'number', value: ev.cost ?? 0, onChange: e => handleEventChange(i, 'cost', e.target.value), className: cls + ' text-right font-bold' })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'date', value: ev.nextDueDate || '', onChange: e => handleEventChange(i, 'nextDueDate', e.target.value), className: cls })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'number', value: ev.nextDueKm ?? '', onChange: e => handleEventChange(i, 'nextDueKm', e.target.value), className: cls + ' text-right' })),
+                                        React.createElement('td', { style: { border: '1px solid #e2e8f0' } }, React.createElement('input', { type: 'text', value: ev.details || '', onChange: e => handleEventChange(i, 'details', e.target.value), className: cls, placeholder: '세부 내용 / 보험처리 등' })),
+                                        React.createElement('td', { className: 'text-center p-1', style: { border: '1px solid #e2e8f0' } },
+                                            React.createElement('div', { className: 'flex gap-1 justify-center' },
+                                                React.createElement('button', { onClick: () => handleSaveEvent(i), className: 'px-2.5 py-1 bg-slate-800 text-white rounded font-bold hover:bg-slate-700' }, '저장'),
+                                                React.createElement('button', { onClick: () => handleDeleteEvent(i), className: 'px-2 py-1 bg-rose-50 text-rose-600 rounded font-bold hover:bg-rose-100' }, '삭제')
+                                            )
+                                        )
+                                    );
+                                })
+                            )
+                        )
+                    ),
+                    React.createElement('div', { className: 'bg-slate-900 text-white p-3 shrink-0 flex items-center justify-between z-10' },
+                        React.createElement('div', { className: 'flex gap-6' },
+                            React.createElement('div', { className: 'flex flex-col' }, React.createElement('span', { className: 'text-[10px] text-slate-400 font-bold' }, '총 이력 건수'), React.createElement('span', { className: 'text-lg font-black text-amber-400' }, `${events.length}건`)),
+                            React.createElement('div', { className: 'flex flex-col' }, React.createElement('span', { className: 'text-[10px] text-slate-400 font-bold' }, '누적 정비/수리 비용'), React.createElement('span', { className: 'text-lg font-black text-rose-300' }, '₩', fmtNum(totalEventCost)))
                         )
                     )
                 )
