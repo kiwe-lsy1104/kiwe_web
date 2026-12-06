@@ -88,6 +88,7 @@ const MANUAL_SECTIONS = [
         <li>상단 검색창에서 <strong>사업장명, 지청, 담당자명</strong>을 입력하면 실시간으로 통합 검색됩니다.</li>
         <li>우측 상태 필터 탭(<code>전체</code> / <code>관리</code> / <code>관리중지</code>)으로 정상 관리 중인 사업장과 관리중지 사업장을 구분해 조회할 수 있습니다.</li>
       </ul>
+      <div class="tip-box">💡 <strong>중복 등록 방지</strong>: <code>(주)</code>와 <code>㈜</code>는 동일하게 인식하고 띄어쓰기를 제외해 중복 등록·수정을 자동으로 차단합니다. (단, <code>㈜</code> 유무 차이는 별도 사업장으로 구분)</div>
       <div class="warn-box">⚠️ 사업장 삭제 시 관련 데이터가 함께 삭제될 수 있습니다. 거래가 중단된 사업장은 삭제 대신 <code>관리중지</code>로 변경해 두면 측정계획관리에서도 자동 제외됩니다.</div>
     `
   },

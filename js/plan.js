@@ -17,8 +17,19 @@ const e = React.createElement;
 
 const normalizeComName = (name) => String(name || '').replace(/\(주\)|㈜|\s/g, '').trim();
 
+// (주)와 ㈜는 동일하게 통일하고 공백은 제거하되, ㈜ 유무(케이와이티 vs 케이와이티㈜)는 별도 사업장으로 구분
+const toCanonicalComKey = (name) => String(name || '')
+    .replace(/\(\s*주\s*\)/g, '㈜')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+
 const isSameCompany = (a, b) => {
-    if (a?.com_id && b?.com_id) return String(a.com_id) === String(b.com_id);
+    if (a?.com_id && b?.com_id) {
+        if (String(a.com_id) === String(b.com_id)) return true;
+        const keyA = toCanonicalComKey(a?.com_name);
+        const keyB = toCanonicalComKey(b?.com_name);
+        return keyA !== '' && keyA === keyB;
+    }
     const na = normalizeComName(a?.com_name);
     const nb = normalizeComName(b?.com_name);
     return na !== '' && na === nb;
@@ -154,7 +165,31 @@ const CompanyDBModal = ({ isOpen, onClose, comId, onSaved }) => {
         ev.preventDefault();
         setSaving(true);
         try {
+            const normalizedComName = (formData.com_name || '')
+                .replace(/\(\s*주\s*\)/g, '㈜')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            const { data: existingCompanies, error: checkError } = await supabase
+                .from('kiwe_companies')
+                .select('com_id, com_name');
+            if (checkError) throw checkError;
+
+            const targetKey = toCanonicalComKey(normalizedComName);
+            const duplicate = (existingCompanies || []).find(c => (
+                c.com_id !== comId && toCanonicalComKey(c.com_name) === targetKey
+            ));
+            if (duplicate) {
+                alert(
+                    `이미 등록된 사업장입니다.\n` +
+                    `기존 등록: ${duplicate.com_name} (${duplicate.com_id})\n` +
+                    `※ (주)와 ㈜는 같은 표기로 보며 띄어쓰기를 제외하고 중복 등록을 방지합니다.`
+                );
+                return;
+            }
+
             const { id, created_at, ...updateData } = formData;
+            updateData.com_name = normalizedComName;
             const { error } = await supabase
                 .from('kiwe_companies')
                 .update(updateData)
@@ -509,13 +544,14 @@ function PlanApp() {
                 let isConfirmed = false;
                 let measDateLabel = '';
 
-                // Check "Complete": Is there a NEWER record in kiwe_records for this company matching this cycle/half?
+                // Check "Complete": Is there a NEWER record in kiwe_records (already measured: end_date <= today) matching this cycle/half?
                 const completionRecord = records.find(r => {
                     if (r.id === rec.id) return false;
                     if (!isSameCompany(r, rec)) return false;
 
                     const rEndMeta = parseYMD(r.end_date);
                     if (!rEndMeta) return false;
+                    if (rEndMeta.time > todayMeta.time) return false; // Pre-registered future measurement is not completed yet
                     if (recEndMeta && rEndMeta.time <= recEndMeta.time) return false;
 
                     if (rEndMeta.halfKey === repMeta.halfKey) return true;
@@ -536,8 +572,8 @@ function PlanApp() {
                         measDateLabel = eDate || sDate || '';
                     }
                 } else {
-                    // Skip superseded plans: a newer measurement between rec.end_date and repDate
-                    // already renewed ALL next measurement dates strictly past repDate
+                    // Skip superseded plans: a newer measurement (already occurred: end_date <= today)
+                    // between rec.end_date and repDate already renewed ALL next measurement dates strictly past repDate
                     // (e.g., 2025-09-18 -> 2026-09-17 superseded by 2026-04-10 12-month -> 2027-04-09).
                     const isSuperseded = records.some(r => {
                         if (r.id === rec.id) return false;
@@ -545,6 +581,7 @@ function PlanApp() {
 
                         const rEndMeta = parseYMD(r.end_date);
                         if (!rEndMeta) return false;
+                        if (rEndMeta.time > todayMeta.time) return false;
                         if (recEndMeta && rEndMeta.time <= recEndMeta.time) return false;
                         if (rEndMeta.time > repMeta.time) return false;
 

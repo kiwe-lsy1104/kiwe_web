@@ -159,25 +159,47 @@
         return 'K-0001';
       };
 
+      // Canonical key for duplicate prevention:
+      // Unify "(주)" -> "㈜", remove all whitespace, lowercase English, while keeping presence/absence of "㈜" distinct
+      const toCanonicalComKey = (str) => String(str || '')
+        .replace(/\(\s*주\s*\)/g, '㈜')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+
       const handleSubmit = async (ev) => {
         ev.preventDefault();
 
-        const normalizedComName = (formData.com_name || '').replace(/\(주\)/g, '㈜').trim();
+        const normalizedComName = (formData.com_name || '')
+          .replace(/\(\s*주\s*\)/g, '㈜')
+          .replace(/\s+/g, ' ')
+          .trim();
 
-        if (!editingId) {
-          const { data: dupe } = await supabase
-            .from('kiwe_companies')
-            .select('com_id')
-            .match({ com_name: normalizedComName, com_reg_no: formData.com_reg_no })
-            .limit(1);
-
-          if (dupe && dupe.length > 0) {
-            alert('이미 등록된 사업장입니다. (사업장명과 사업자등록번호가 모두 일치함)');
-            return;
-          }
+        if (!normalizedComName) {
+          alert('사업장명을 입력해주세요.');
+          return;
         }
 
         try {
+          const { data: existingCompanies, error: checkError } = await supabase
+            .from('kiwe_companies')
+            .select('com_id, com_name');
+          if (checkError) throw checkError;
+
+          const targetKey = toCanonicalComKey(normalizedComName);
+          const duplicate = (existingCompanies || []).find(c => {
+            if (editingId && c.com_id === editingId) return false;
+            return toCanonicalComKey(c.com_name) === targetKey;
+          });
+
+          if (duplicate) {
+            alert(
+              `이미 등록된 사업장입니다.\n` +
+              `기존 등록: ${duplicate.com_name} (${duplicate.com_id})\n` +
+              `※ (주)와 ㈜는 같은 표기로 보며 띄어쓰기를 제외하고 중복 등록을 방지합니다. (단, ㈜ 유무는 별도 사업장으로 구분)`
+            );
+            return;
+          }
+
           // Remove unnecessary spaces and use user input as-is
           const normalizedOffice = (formData.office_name || '안산').trim();
 
@@ -292,6 +314,16 @@
         }
         return searchedCompanies;
       }, [searchedCompanies, statusFilter]);
+
+      const duplicateCompany = useMemo(() => {
+        if (!isModalOpen) return null;
+        const targetKey = toCanonicalComKey(formData.com_name);
+        if (!targetKey) return null;
+        return companies.find(c => {
+          if (editingId && c.com_id === editingId) return false;
+          return toCanonicalComKey(c.com_name) === targetKey;
+        }) || null;
+      }, [isModalOpen, formData.com_name, companies, editingId]);
 
       if (!user) return null;
 
@@ -484,7 +516,15 @@
                 ),
                 e('div', { className: "space-y-1" },
                   e('label', { className: "text-xs font-bold text-slate-400 ml-1" }, "사업장명 *"),
-                  e('input', { required: true, value: formData.com_name, onChange: (event) => setFormData({ ...formData, com_name: event.target.value }), className: "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-bold text-sm" })
+                  e('input', {
+                    required: true,
+                    value: formData.com_name,
+                    onChange: (event) => setFormData({ ...formData, com_name: event.target.value }),
+                    className: `w-full px-3 py-2 bg-slate-50 border rounded-xl outline-none font-bold text-sm ${duplicateCompany ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/40' : 'border-slate-200 focus:ring-2 focus:ring-blue-500'}`
+                  }),
+                  duplicateCompany && e('p', { className: "text-[11px] font-bold text-red-600 ml-1 mt-1" },
+                    `⚠️ 이미 등록된 사업장입니다: ${duplicateCompany.com_name} (${duplicateCompany.com_id})`
+                  )
                 ),
                 e('div', { className: "space-y-1" },
                   e('label', { className: "text-xs font-bold text-slate-400 ml-1" }, "관할지청 * (경기, 평택, 서울서부, 안산 추천)"),
