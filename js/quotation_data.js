@@ -64,6 +64,15 @@ export const DEFAULT_ENGINEERING_FEES = [
 ];
 export const ENGINEERING_FEES = DEFAULT_ENGINEERING_FEES.map(f => ({ grade: f.item_name, daily: f.unit_price }));
 
+// 2026년 적용 환경분야 노임단가 (작업환경측정기관협의회 표준품셈 양식 기준)
+export const DEFAULT_ENV_WAGES_2026 = {
+    yearLabel: '26년 적용 노임단가(환경)',
+    special: 362012, // 특급기술자
+    senior: 323993,  // 고급기술자
+    mid: 272129,     // 중급기술자
+    junior: 246584,  // 초급기술자
+};
+
 export const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
 export const unf = (s) => Number((s || '').toString().replace(/,/g, '')) || 0;
 
@@ -75,11 +84,13 @@ export const DEFAULT_NOTES = {
     '측정_일반': '‡ 상기 작업환경측정 견적 산출은 기획재정부 계약예규 [제653호, 2023.6.16.)] 예정가격작성기준에 따른 표준단가표를 적용하여 작성되었습니다.\n‡ 야간 및 휴일근로 발생 시 근로기준법 제56조에 의거 가산할증이 적용됩니다.',
     '측정_지원': '‡ 최대 40만원 또는 합계의 80%, 최근 3년간 측정결과가 없으면 최대 100만원 또는 합계의 80%까지 비용지원\n‡ 상기 작업환경측정 견적 산출은 2026년 건강디딤돌사업(작업환경측정 비용지원) 수가를 적용하여 작성되었습니다.\n‡ 야간 및 휴일근로 발생 시 근로기준법 제56조에 의거 가산할증이 적용됩니다.',
     '용역': '‡ 세부내역 수수료는 산업통산자원부고시-엔지니어링사업 대가의 기준 제2장 실비정액가산방식을 적용함.\n‡ 야간 및 휴일근로 발생 시 근로기준법 제56조에 의거 가산할증이 적용됩니다.',
+    '표준품셈': '‡ 본 견적서는 엔지니어링사업대가의 기준(실비정액가산방식) 및 작업환경측정 표준품셈을 적용하여 산출되었습니다.\n‡ 야간 및 휴일근로 발생 시 근로기준법 제56조에 의거 가산할증이 적용됩니다.',
     '장비대여': '‡ 상기 견적은 장비 대여에 대한 단가표를 적용하여 작성되었습니다.\n‡ 장비 파손 및 분실 시 배상 책임이 발생할 수 있습니다.'
 };
 
 export const getDefaultNotes = (quoteType, supportType) => {
     if (quoteType === '용역') return DEFAULT_NOTES['용역'];
+    if (quoteType === '표준품셈') return DEFAULT_NOTES['표준품셈'];
     if (quoteType === '장비대여') return DEFAULT_NOTES['장비대여'];
     if (supportType !== '일반') return DEFAULT_NOTES['측정_지원'];
     return DEFAULT_NOTES['측정_일반'];

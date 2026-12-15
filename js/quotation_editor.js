@@ -1,8 +1,18 @@
 // quotation_editor.js - 견적서 작성/수정 탭 (개선판)
 import React, { useState, useEffect, useMemo, useCallback } from 'https://esm.sh/react@18.2.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY, fmt, unf, PROVIDER, DEFAULT_MANAGEMENT_COSTS, DEFAULT_HAZARD_PRICES, DEFAULT_ENGINEERING_FEES, getDefaultNotes } from './quotation_data.js';
-import { Plus, Trash2, Search, Printer, Save, X, Eye, HelpCircle } from 'https://esm.sh/lucide-react@0.263.1';
+import { SUPABASE_URL, SUPABASE_KEY, fmt, unf, PROVIDER, DEFAULT_MANAGEMENT_COSTS, DEFAULT_HAZARD_PRICES, DEFAULT_ENGINEERING_FEES, DEFAULT_ENV_WAGES_2026, getDefaultNotes } from './quotation_data.js?v=20261215_01';
+import {
+    FIELD_COLLECTION_DEFS,
+    SAMPLE_ANALYSIS_DEFS,
+    makeDefaultStandardUnitConfig,
+    normalizeStandardUnitConfig,
+    calculateStandardUnit,
+    buildStandardUnitSummaryItems,
+    exportStandardUnitExcel,
+    openStandardUnitPdfPreview,
+} from './quotation_standard_unit.js?v=20261215_01';
+import { Plus, Trash2, Search, Printer, Save, X, Eye, HelpCircle, Download } from 'https://esm.sh/lucide-react@0.263.1';
 
 const e = React.createElement;
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -799,6 +809,8 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
     const [engPrices, setEngPrices] = useState(DEFAULT_ENGINEERING_FEES);
     const [rentalPrices, setRentalPrices] = useState([]);
     const [supportPolicies, setSupportPolicies] = useState({});
+    const [envWages, setEnvWages] = useState(DEFAULT_ENV_WAGES_2026);
+    const [stdUnit, setStdUnit] = useState(() => makeDefaultStandardUnitConfig(DEFAULT_ENV_WAGES_2026));
 
     useEffect(() => {
         loadClients();
@@ -880,6 +892,7 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 const dbEng = data.filter(d => d.category === '엔지니어링노임');
                 const dbRental = data.filter(d => d.category === '장비대여');
                 const dbPol = data.filter(d => d.category === '지원정책');
+                const dbEnvWages = data.filter(d => d.category === '환경노임');
 
                 if (dbMgmtGen.length > 0) nextMgmt.splice(0, nextMgmt.length, ...dbMgmtGen.map(d => ({ item_name: d.item_name, unit_price: d.unit_price })));
                 if (dbMgmtSup.length > 0) nextSupportMgmt.push(...dbMgmtSup.map(d => ({ item_name: d.item_name, unit_price: d.unit_price })));
@@ -887,6 +900,19 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 if (dbEng.length > 0) nextEng.splice(0, nextEng.length, ...dbEng.map(d => ({ item_name: d.item_name, unit_price: d.unit_price })));
                 if (dbRental.length > 0) nextRental.push(...dbRental.map(d => ({ item_name: d.item_name, unit_price: d.unit_price })));
                 dbPol.forEach(p => policies[p.item_name] = p.unit_price);
+
+                if (dbEnvWages.length > 0) {
+                    const findWage = (name, fb) => Number(dbEnvWages.find(w => w.item_name === name)?.unit_price) || fb;
+                    setEnvWages({
+                        yearLabel: `${String(yr).slice(-2)}년 적용 노임단가(환경)`,
+                        special: findWage('특급기술자', DEFAULT_ENV_WAGES_2026.special),
+                        senior: findWage('고급기술자', DEFAULT_ENV_WAGES_2026.senior),
+                        mid: findWage('중급기술자', DEFAULT_ENV_WAGES_2026.mid),
+                        junior: findWage('초급기술자', DEFAULT_ENV_WAGES_2026.junior),
+                    });
+                } else {
+                    setEnvWages(DEFAULT_ENV_WAGES_2026);
+                }
             }
 
             // ★ 할인단가 (정액할인) 덮어쓰기 로직
@@ -1080,6 +1106,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                     title: q.title || '작업환경측정 견적서',
                     total_amount: Number(q.total_amount) || 0
                 });
+                if (q.cost_calc_data) {
+                    setStdUnit(normalizeStandardUnitConfig(q.cost_calc_data));
+                }
                 setClientSearch(q.client_name || '');
             }
             if (its && its.length > 0) {
@@ -1103,8 +1132,11 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
 
     const isYongYeok = hdr.quote_type === '용역';
     const isRental = hdr.quote_type === '장비대여';
+    const isStandardUnit = hdr.quote_type === '표준품셈';
     const isMeasurement = hdr.quote_type === '측정' || hdr.quote_type === '일반';
     const isContract = isMeasurement && hdr.support_type === '계약'; // 계약단가 모드
+
+    const stdUnitCalc = useMemo(() => (isStandardUnit ? calculateStandardUnit(stdUnit) : null), [isStandardUnit, stdUnit]);
 
     const prelimSub = isContract ? (hdr.preliminary_fee || 0) * (hdr.preliminary_days !== undefined && hdr.preliminary_days !== null ? Number(hdr.preliminary_days) : 0) : 0;
     // 계약단가 모드에서 mgmt_fee_rows가 1개 이상 있으면 다중 행 합산, 아니면 기존 단일 계산
@@ -1124,7 +1156,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
     }, 0), [items, isYongYeok, isRental]);
 
     let sub = 0;
-    if (isYongYeok) {
+    if (isStandardUnit) {
+        sub = stdUnitCalc ? stdUnitCalc.combinedTotal : 0;
+    } else if (isYongYeok) {
         const laborCost = itemsTotal;
         const directExp = Math.floor(laborCost * 0.1);
         const overhead = Math.floor(laborCost * 1.1);
@@ -1173,8 +1207,8 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
     else if (hdr.round_unit === 2) roundedTotal = Math.floor(targetTotal / 10000) * 10000;
 
     const selectable = roundedTotal;
-    // 용역은 VAT 포함 (10% 부가가치세 별도 항목이 명시적으로 존재하나 합계표에 표기)
-    const isTaxable = isYongYeok;
+    // 용역은 VAT 포함, 표준품셈은 사용자 선택 시 VAT 포함
+    const isTaxable = isYongYeok || (isStandardUnit && Boolean(stdUnit?.includeVat));
     const vat = isTaxable ? Math.round(selectable * 0.1) : 0;
     const total = selectable + (isTaxable ? vat : 0);
 
@@ -1606,14 +1640,18 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 qno = `KIWE-${hdr.year}-${String(nextSeq).padStart(3, '0')}`;
             }
 
+            const itemsToSave = isStandardUnit
+                ? buildStandardUnitSummaryItems(stdUnit, stdUnitCalc)
+                : items;
+
             const payload = {
                 year: hdr.year, half_year: hdr.half_year, quote_date: hdr.quote_date,
                 valid_days: hdr.valid_days, client_id: hdr.client_id, client_name: hdr.client_name,
                 client_tel: hdr.client_tel, client_fax: hdr.client_fax, client_address: hdr.client_address,
                 client_ceo: hdr.client_ceo, client_manager: hdr.client_manager,
                 quote_type: hdr.quote_type,
-                is_cost_support: (hdr.support_type === '신규지원' || hdr.support_type === '기존지원'),
-                support_type: hdr.is_discount ? `${hdr.support_type}_할인` : hdr.support_type,
+                is_cost_support: !isStandardUnit && (hdr.support_type === '신규지원' || hdr.support_type === '기존지원'),
+                support_type: isStandardUnit ? '일반' : (hdr.is_discount ? `${hdr.support_type}_할인` : hdr.support_type),
                 workplace_size: hdr.workplace_size,
                 management_fee: (isContract && (!hdr.mgmt_fee_rows || hdr.mgmt_fee_rows.length === 0)) ? 0 : (hdr.management_fee || 0),
                 sampling_days: (isContract && (!hdr.mgmt_fee_rows || hdr.mgmt_fee_rows.length === 0)) ? 1 : (hdr.sampling_days || 1),
@@ -1628,7 +1666,7 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 discount_amount: hdr.discount_amount,
                 round_unit: hdr.round_unit || 0,
                 support_amount: supportInfo.amount || 0,
-                title: hdr.title || '작업환경측정 견적서',
+                title: hdr.title || (isStandardUnit ? '작업환경측정 대가산정 견적서' : '작업환경측정 견적서'),
                 actual_amount: sub,
                 total_amount: total,
                 payment_terms: hdr.payment_terms, notes: hdr.notes, 
@@ -1639,7 +1677,8 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 })(),
                 updated_at: new Date().toISOString(),
                 quote_no: qno,
-                quote_seq: nextSeq
+                quote_seq: nextSeq,
+                ...(isStandardUnit ? { cost_calc_data: stdUnit } : {}),
             };
 
             // 신규 작성 또는 새 견적번호 추가 시 created_by 추가
@@ -1662,8 +1701,8 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 if (editId && !isNewRevision) {
                     await sb.from('kiwe_quotation_items').delete().eq('quotation_id', qId);
                 }
-                if (items.length > 0) {
-                    await sb.from('kiwe_quotation_items').insert(items.map((it, i) => ({
+                if (itemsToSave.length > 0) {
+                    await sb.from('kiwe_quotation_items').insert(itemsToSave.map((it, i) => ({
                         quotation_id: qId, sort_order: i,
                         work_process: it.work_process, hazard_name: it.hazard_name,
                         analysis_method: it.analysis_method, unit_type: it.unit_type || '식',
@@ -1683,7 +1722,14 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
             // 저장 후 편집 모드로 전환하여 현재 ID 유지
             await loadEdit(qId);
             if (onSave) onSave(); // 목록 갱신 트리거
-        } catch (err) { alert('저장 실패: ' + err.message); }
+        } catch (err) {
+            const msg = String(err?.message || '');
+            if (msg.includes('cost_calc_data')) {
+                alert('저장 실패: Supabase의 kiwe_quotations 테이블에 cost_calc_data 컬럼이 없습니다.\n제공된 SQL(alter_quotations_add_cost_calc_data.sql)을 먼저 실행해주세요.');
+            } else {
+                alert('저장 실패: ' + msg);
+            }
+        }
         finally { setSaving(false); }
     }
 
@@ -1720,22 +1766,36 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                     }, ['작성중', '완료', '계약'].map(s => e('option', { key: s, value: s }, s)))
                 ),
                 e('div', { className: 'flex gap-2 items-center' },
-                    e('div', { className: 'flex items-center gap-1 mr-2 bg-slate-100 px-2 py-1.5 rounded-lg border border-slate-200', title: '1페이지에 들어가는 최대 행 수를 강제로 늘리거나 줄입니다. (여백 초과 시 잘릴 수 있음)' },
+                    !isStandardUnit && e('div', { className: 'flex items-center gap-1 mr-2 bg-slate-100 px-2 py-1.5 rounded-lg border border-slate-200', title: '1페이지에 들어가는 최대 행 수를 강제로 늘리거나 줄입니다. (여백 초과 시 잘릴 수 있음)' },
                         e('label', { className: 'text-[11px] text-slate-500 font-bold whitespace-nowrap' }, '1페이지 행 보정'),
                         e('input', { 
                             type: 'number', value: page1Offset, onChange: ev => setPage1Offset(Number(ev.target.value)), 
                             className: 'w-12 px-1 py-0.5 border border-slate-300 rounded text-xs text-center font-bold outline-none focus:border-blue-500' 
                         })
                     ),
+                    isStandardUnit && e('button', {
+                        onClick: async () => {
+                            try {
+                                await exportStandardUnitExcel(hdr, stdUnit, stdUnitCalc);
+                            } catch (err) {
+                                alert('엑셀 양식 생성 실패: ' + (err?.message || err));
+                            }
+                        },
+                        className: 'flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-bold hover:bg-emerald-700 shadow-sm'
+                    }, e(Download, { size: 15 }), '협의회 엑셀 다운'),
                     e('button', {
                         onClick: () => {
+                            if (isStandardUnit) {
+                                openStandardUnitPdfPreview(hdr, stdUnit, stdUnitCalc, { sub, discAmt, vat, total });
+                                return;
+                            }
                             const previewHdr = (isContract && (!hdr.mgmt_fee_rows || hdr.mgmt_fee_rows.length === 0))
                                 ? { ...hdr, sampling_days: 1, management_fee: 0 }
                                 : hdr;
                             openPrintPreview(previewHdr, items, mgmtFee, itemsTotal, sub, discAmt, vat, total, supportInfo, page1Offset, hdr.mgmt_fee_rows || []);
                         },
                         className: 'flex items-center gap-2 px-5 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm font-bold hover:bg-slate-200'
-                    }, e(Eye, { size: 15 }), '미리보기'),
+                    }, e(Eye, { size: 15 }), isStandardUnit ? 'PDF / 인쇄 미리보기' : '미리보기'),
                     // 1) 아직 견적번호가 없거나 기간이 변경된 경우:
                     (!hdr.quote_no || isPeriodChanged) && e('button', {
                         onClick: () => handleSave('draft'), disabled: saving,
@@ -1864,9 +1924,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                 hdr.contract_client_id && e('div', { className: 'mt-1.5 text-[10px] text-rose-500 font-bold' }, `ℹ️ 계약단가 로드됨: ${clients.find(c => c.id === hdr.contract_client_id)?.client_name || ''} (price_type=계약_${hdr.contract_client_id})`),
                                 !hdr.contract_client_id && contractClientIds.size === 0 && e('div', { className: 'mt-1.5 text-[10px] text-slate-400 font-medium' }, '※ 현재 계약단가가 설정된 사업장이 없습니다. [설정 > 계약단가]에서 먼저 단가를 등록해주세요.')
                             ),
-                            e('div', null, e('label', { className: labelCls }, '견적 종류'),
-                                e('div', { className: 'flex gap-2' },
-                                    ['일반', '용역', '장비대여'].map(t => e('button', {
+                            e('div', { className: 'col-span-2' }, e('label', { className: labelCls }, '견적 종류'),
+                                e('div', { className: 'flex gap-1.5 flex-wrap' },
+                                    ['일반', '용역', '장비대여', '표준품셈'].map(t => e('button', {
                                         key: t, onClick: () => {
                                             if (t === '용역' && hdr.quote_type !== '용역') {
                                                 setItems(YONGYEOK_DEFAULTS.map((d, i) => {
@@ -1876,15 +1936,163 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                             } else if (hdr.quote_type === '용역' && t !== '용역') {
                                                 setItems([BLANK_ITEM(0)]);
                                             }
+                                            if (t === '표준품셈') {
+                                                setStdUnit(prev => ({
+                                                    ...prev,
+                                                    wages: (!editId || prev.wages?.yearLabel === DEFAULT_ENV_WAGES_2026.yearLabel) ? envWages : prev.wages,
+                                                }));
+                                            }
                                             setH('quote_type', t);
                                         },
-                                        className: `flex-1 py-1.5 rounded-lg text-xs font-bold border transition-all ${hdr.quote_type === t || (hdr.quote_type === '측정' && t === '일반') ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-500 border-slate-200 hover:border-blue-300'}`
+                                        className: `flex-1 py-1.5 px-2 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
+                                            (hdr.quote_type === t || (hdr.quote_type === '측정' && t === '일반'))
+                                                ? (t === '표준품셈' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-blue-600 text-white border-blue-600')
+                                                : 'bg-white text-slate-500 border-slate-200 hover:border-blue-300'
+                                        }`
                                     }, t === '일반' ? '측정' : t))
                                 )
                             ),
                             e('div', null, e('label', { className: labelCls }, '결제조건'),
                                 e('select', { value: hdr.payment_terms, onChange: ev => setH('payment_terms', ev.target.value), className: inputCls },
                                     ['현금', '30일', '60일', '어음'].map(p => e('option', { key: p, value: p }, p))))
+                        )
+                    ),
+                    // 표준품셈(대가산정) 좌측 입력 카드: 포함범위 + 노임단가 + 예비조사
+                    isStandardUnit && stdUnitCalc && e('div', { className: 'bg-white rounded-xl border border-indigo-200 overflow-hidden shadow-sm shrink-0' },
+                        e('div', { className: 'bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex items-center justify-between' },
+                            e('h3', { className: 'text-sm font-black text-indigo-800 flex items-center gap-2' },
+                                e('span', { className: 'w-5 h-5 bg-indigo-600 text-white rounded text-[10px] flex items-center justify-center font-black' }, '2'),
+                                '표준품셈 기준 · 예비조사 & 노임단가'
+                            ),
+                            e('div', { className: 'flex items-center gap-3 text-xs font-bold' },
+                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900' },
+                                    e('input', { type: 'checkbox', checked: stdUnit.includePre, onChange: ev => setStdUnit(p => ({ ...p, includePre: ev.target.checked })) }),
+                                    '예비조사 포함'
+                                ),
+                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900' },
+                                    e('input', { type: 'checkbox', checked: stdUnit.includeMeas, onChange: ev => setStdUnit(p => ({ ...p, includeMeas: ev.target.checked })) }),
+                                    '측정·분석 포함'
+                                ),
+                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-slate-600' },
+                                    e('input', { type: 'checkbox', checked: Boolean(stdUnit.includeVat), onChange: ev => setStdUnit(p => ({ ...p, includeVat: ev.target.checked })) }),
+                                    '부가세 10% 별도'
+                                )
+                            )
+                        ),
+                        e('div', { className: 'p-5 space-y-4' },
+                            // 환경 노임단가
+                            e('div', { className: 'bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2' },
+                                e('div', { className: 'flex items-center justify-between' },
+                                    e('input', {
+                                        type: 'text',
+                                        value: stdUnit.wages.yearLabel,
+                                        onChange: ev => setStdUnit(p => ({ ...p, wages: { ...p.wages, yearLabel: ev.target.value } })),
+                                        className: 'text-xs font-black text-slate-700 bg-transparent border-b border-dashed border-slate-300 outline-none w-48',
+                                    }),
+                                    e('button', {
+                                        type: 'button',
+                                        onClick: () => setStdUnit(p => ({ ...p, wages: { ...envWages } })),
+                                        className: 'text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 px-2 py-0.5 rounded hover:bg-indigo-50',
+                                    }, `${hdr.year}년 DB 노임 불러오기`)
+                                ),
+                                e('div', { className: 'grid grid-cols-4 gap-2 text-xs' },
+                                    [
+                                        ['special', '특급기술자'],
+                                        ['senior', '고급기술자'],
+                                        ['mid', '중급기술자'],
+                                        ['junior', '초급기술자'],
+                                    ].map(([k, lbl]) =>
+                                        e('div', { key: k },
+                                            e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, lbl),
+                                            e('input', {
+                                                type: 'text',
+                                                value: fmt(stdUnit.wages[k]),
+                                                onChange: ev => setStdUnit(p => ({ ...p, wages: { ...p.wages, [k]: unf(ev.target.value) } })),
+                                                className: 'w-full px-2 py-1 rounded border border-slate-300 bg-white text-right font-mono font-bold text-xs',
+                                            })
+                                        )
+                                    )
+                                )
+                            ),
+                            // 예비조사 입력
+                            stdUnit.includePre && e('div', { className: 'p-3.5 rounded-xl border border-indigo-100 bg-indigo-50/30 space-y-3' },
+                                e('div', { className: 'flex items-center justify-between' },
+                                    e('span', { className: 'text-xs font-black text-indigo-800' }, `예비조사 입력 (전체 ${stdUnitCalc.pre.totalWorkers}인 · 환산계수 ${stdUnitCalc.pre.convFactor})`),
+                                    e('span', { className: 'text-sm font-black text-indigo-700' }, `소계 ₩ ${fmt(stdUnitCalc.pre.total)}`)
+                                ),
+                                e('div', { className: 'grid grid-cols-4 gap-2.5 text-xs' },
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '비사무직(명)'),
+                                        e('input', {
+                                            type: 'number', min: 0, value: stdUnit.pre.nonOfficeWorkers,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, nonOfficeWorkers: Number(ev.target.value) || 0 } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white text-right font-bold',
+                                        })
+                                    ),
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '사무직(명)'),
+                                        e('input', {
+                                            type: 'number', min: 0, value: stdUnit.pre.officeWorkers,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, officeWorkers: Number(ev.target.value) || 0 } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white text-right font-bold',
+                                        })
+                                    ),
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '보안시설물'),
+                                        e('select', {
+                                            value: stdUnit.pre.hasSecurity,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, hasSecurity: ev.target.value } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white font-bold',
+                                        }, e('option', { value: '무' }, '무 (×1.0)'), e('option', { value: '유' }, '유 (×1.1)'))
+                                    ),
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, `MSDS 종 (×${stdUnitCalc.pre.msdsFactor})`),
+                                        e('input', {
+                                            type: 'number', min: 0, value: stdUnit.pre.msdsCount,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, msdsCount: Number(ev.target.value) || 0 } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white text-right font-bold',
+                                        })
+                                    )
+                                ),
+                                e('div', { className: 'grid grid-cols-3 gap-2.5 text-xs' },
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '제경비(110~120%)'),
+                                        e('input', {
+                                            type: 'number', value: stdUnit.pre.overheadRate,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, overheadRate: Number(ev.target.value) || 0 } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white text-right font-bold',
+                                        })
+                                    ),
+                                    e('div', null,
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '기술료(20~40%)'),
+                                        e('input', {
+                                            type: 'number', value: stdUnit.pre.techFeeRate,
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, techFeeRate: Number(ev.target.value) || 0 } })),
+                                            className: 'w-full px-2 py-1.5 rounded border border-slate-300 bg-white text-right font-bold',
+                                        })
+                                    ),
+                                    e('div', null,
+                                        e('div', { className: 'flex items-center justify-between mb-0.5' },
+                                            e('label', { className: 'text-[10px] font-bold text-slate-500' }, '직접경비(10%)'),
+                                            e('label', { className: 'text-[9px] font-bold text-indigo-600 flex items-center gap-0.5 cursor-pointer' },
+                                                e('input', { type: 'checkbox', checked: stdUnit.pre.directExpAuto, onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, directExpAuto: ev.target.checked } })) }),
+                                                '자동'
+                                            )
+                                        ),
+                                        e('input', {
+                                            type: 'text',
+                                            readOnly: stdUnit.pre.directExpAuto,
+                                            value: fmt(Math.round(stdUnitCalc.pre.directExp)),
+                                            onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, directExpManual: unf(ev.target.value) } })),
+                                            className: `w-full px-2 py-1.5 rounded border text-right font-bold ${stdUnit.pre.directExpAuto ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-white border-indigo-300'}`,
+                                        })
+                                    )
+                                ),
+                                e('div', { className: 'text-[11px] text-slate-500 flex justify-between bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100' },
+                                    e('span', null, `인원: 특급 ${stdUnitCalc.pre.manSpecial} / 고급 ${stdUnitCalc.pre.manSenior}인·일`),
+                                    e('span', null, `인건비 ${fmt(Math.round(stdUnitCalc.pre.directLabor))} · 제경비 ${fmt(Math.round(stdUnitCalc.pre.overhead))} · 기술료 ${fmt(Math.round(stdUnitCalc.pre.techFee))}`)
+                                )
+                            )
                         )
                     ),
                     // 계약 모드: 예비조사 섹션 (1. 예비조사)
@@ -2141,15 +2349,17 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                         })
                                     ),
                                     e('div', null,
-                                        e('label', { className: labelCls + ' text-slate-500' }, '기본관리비'),
-                                        e('div', { className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-right font-bold bg-slate-100 text-slate-600' }, fmt(mgmtFee))
+                                        e('label', { className: labelCls + ' text-slate-500' }, isStandardUnit ? '예비조사 대가' : '기본관리비'),
+                                        e('div', { className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-right font-bold bg-slate-100 text-slate-600' },
+                                            fmt(isStandardUnit && stdUnitCalc ? stdUnitCalc.preIncludedTotal : mgmtFee)
+                                        )
                                     )
                                 ),
                                 e('div', { className: 'grid grid-cols-2 gap-4' },
                                     e('div', null,
                                         e('div', { className: 'flex items-center justify-between mb-1' },
                                             e('label', { className: labelCls + ' text-blue-600 mb-0 flex items-center gap-1.5' },
-                                                '공단지원금 (M열)',
+                                                isStandardUnit ? '부가가치세(10%)' : '공단지원금 (M열)',
                                                 isSupport && e('span', { className: `px-1.5 py-0.5 text-[9px] rounded font-bold ${hdr.is_manual_support ? 'bg-amber-500 text-white' : 'bg-blue-600 text-white'}` },
                                                     hdr.is_manual_support ? '수동입력' : (hdr.support_type === '신규지원' ? '100% 자동 (최대100만)' : '80% 자동 (최대40만)')
                                                 )
@@ -2160,16 +2370,20 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                                 className: 'text-[10px] text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer'
                                             }, '자동계산 복원')
                                         ),
-                                        e('input', {
-                                            type: 'text',
-                                            value: fmt(supportInfo.amount),
-                                            onChange: ev => setHdr(p => ({ ...p, support_amount: unf(ev.target.value), is_manual_support: true })),
-                                            className: `w-full px-3 py-2 border rounded-lg text-sm text-right font-black bg-white focus:ring-2 focus:ring-blue-300 ${hdr.is_manual_support ? 'border-amber-400 bg-amber-50/20' : 'border-slate-200'}`
-                                        })
+                                        isStandardUnit
+                                            ? e('div', { className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-right font-bold bg-slate-100 text-slate-600' }, fmt(vat))
+                                            : e('input', {
+                                                type: 'text',
+                                                value: fmt(supportInfo.amount),
+                                                onChange: ev => setHdr(p => ({ ...p, support_amount: unf(ev.target.value), is_manual_support: true })),
+                                                className: `w-full px-3 py-2 border rounded-lg text-sm text-right font-black bg-white focus:ring-2 focus:ring-blue-300 ${hdr.is_manual_support ? 'border-amber-400 bg-amber-50/20' : 'border-slate-200'}`
+                                            })
                                     ),
                                     e('div', null,
-                                        e('label', { className: labelCls + ' text-slate-500' }, '분석수수료'),
-                                        e('div', { className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-right font-bold bg-slate-100 text-slate-600' }, fmt(itemsTotal))
+                                        e('label', { className: labelCls + ' text-slate-500' }, isStandardUnit ? '측정·분석 대가' : '분석수수료'),
+                                        e('div', { className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-right font-bold bg-slate-100 text-slate-600' },
+                                            fmt(isStandardUnit && stdUnitCalc ? stdUnitCalc.measIncludedTotal : itemsTotal)
+                                        )
                                     )
                                 ),
                                 e('div', { className: 'grid grid-cols-2 gap-4' },
@@ -2214,6 +2428,208 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                         )
                     )
                 ),
+                // ── 오른쪽 패널: 표준품셈 전용 화면 OR 기존 엑셀 그리드 ────────────────────────
+                isStandardUnit && stdUnitCalc
+                    ? e('div', { className: 'flex-[3] min-w-[700px] flex flex-col p-5 overflow-hidden gap-4' },
+                        e('div', { className: 'flex items-center justify-between shrink-0' },
+                            e('h3', { className: 'text-lg font-black text-slate-700 flex items-center gap-2' },
+                                e('span', { className: 'w-6 h-6 bg-indigo-600 text-white rounded text-sm flex items-center justify-center font-black' }, '3'),
+                                '측정 및 분석 표준품셈 세부 입력 (29종)'
+                            ),
+                            e('div', { className: 'flex items-center gap-3 text-xs font-bold' },
+                                e('span', { className: 'px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600' },
+                                    `총 시료수: ${stdUnitCalc.meas.totalSamples}건 (현장 ${stdUnitCalc.meas.totalFieldSamples} · 분석 ${stdUnitCalc.meas.totalAnalysisSamples})`
+                                ),
+                                e('span', { className: 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white shadow-sm' },
+                                    `측정·분석 대가: ₩ ${fmt(stdUnitCalc.meas.total)}`
+                                )
+                            )
+                        ),
+                        // 기본 입력 바
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm shrink-0 space-y-3' },
+                            e('div', { className: 'grid grid-cols-7 gap-2.5 text-xs' },
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '측정대상인원(명)'),
+                                    e('input', {
+                                        type: 'number', min: 0, value: stdUnit.meas.measWorkers,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, measWorkers: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-black bg-indigo-50/30',
+                                    })
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '일반 사업장(개소)'),
+                                    e('input', {
+                                        type: 'number', min: 0, value: stdUnit.meas.normalSites,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, normalSites: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold',
+                                    })
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '도서지역 사업장'),
+                                    e('input', {
+                                        type: 'number', min: 0, value: stdUnit.meas.islandSites,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, islandSites: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold',
+                                    })
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '지원업무(회)'),
+                                    e('input', {
+                                        type: 'number', min: 0, value: stdUnit.meas.supportCount,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, supportCount: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold',
+                                    })
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '보안시설물'),
+                                    e('select', {
+                                        value: stdUnit.meas.hasSecurity,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, hasSecurity: ev.target.value } })),
+                                        className: 'w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white',
+                                    }, e('option', { value: '무' }, '무 (×1.0)'), e('option', { value: '유' }, '유 (×1.1)'))
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '제경비(%)'),
+                                    e('input', {
+                                        type: 'number', value: stdUnit.meas.overheadRate,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, overheadRate: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold',
+                                    })
+                                ),
+                                e('div', null,
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '기술료(%)'),
+                                    e('input', {
+                                        type: 'number', value: stdUnit.meas.techFeeRate,
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, techFeeRate: Number(ev.target.value) || 0 } })),
+                                        className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold',
+                                    })
+                                )
+                            ),
+                            e('div', { className: 'flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs' },
+                                e('div', { className: 'flex items-center gap-3 text-slate-600' },
+                                    e('span', null, `투입인원(인·일): 특급 ${stdUnitCalc.meas.manSpecial} / 고급 ${stdUnitCalc.meas.manSenior} / 중급 ${stdUnitCalc.meas.manMid} / 초급 ${stdUnitCalc.meas.manJunior}`),
+                                    e('span', { className: 'text-slate-300' }, '|'),
+                                    e('span', null, `인건비 ${fmt(Math.round(stdUnitCalc.meas.directLabor))}원`)
+                                ),
+                                e('div', { className: 'flex items-center gap-2' },
+                                    e('label', { className: 'flex items-center gap-1 font-bold text-indigo-700 cursor-pointer' },
+                                        e('input', { type: 'checkbox', checked: stdUnit.meas.directExpAuto, onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, directExpAuto: ev.target.checked } })) }),
+                                        '직접경비 20% 자동'
+                                    ),
+                                    e('input', {
+                                        type: 'text',
+                                        readOnly: stdUnit.meas.directExpAuto,
+                                        value: fmt(Math.round(stdUnitCalc.meas.directExp)),
+                                        onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, directExpManual: unf(ev.target.value) } })),
+                                        className: `w-28 px-2.5 py-1 rounded border text-right font-mono font-bold ${stdUnit.meas.directExpAuto ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-white border-indigo-300'}`,
+                                    })
+                                )
+                            )
+                        ),
+                        // 4. 현장 자료수집(좌) + 5. 시료 분석(우) 나란히 입력 표
+                        e('div', { className: 'flex-1 grid grid-cols-2 gap-4 min-h-0' },
+                            // 4. 현장 자료수집 및 처리 (13종)
+                            e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden' },
+                                e('div', { className: 'px-4 py-2.5 bg-slate-100 border-b flex justify-between items-center text-xs font-black text-slate-700 shrink-0' },
+                                    e('span', null, '4. 현장 자료수집 및 처리 (13종)'),
+                                    e('span', { className: 'text-indigo-600' }, `소계 ${stdUnitCalc.meas.totalFieldSamples}건`)
+                                ),
+                                e('div', { className: 'flex-1 overflow-y-auto' },
+                                    e('table', { className: 'w-full text-xs border-collapse' },
+                                        e('thead', { className: 'bg-slate-50 sticky top-0 border-b text-[11px] text-slate-500' },
+                                            e('tr', null,
+                                                e('th', { className: 'p-2 text-left' }, '항목'),
+                                                e('th', { className: 'p-2 text-center w-24' }, '시료 수(건)'),
+                                                e('th', { className: 'p-2 text-right w-20' }, '중급(인·일)'),
+                                                e('th', { className: 'p-2 text-right w-20' }, '초급(인·일)')
+                                            )
+                                        ),
+                                        e('tbody', { className: 'divide-y divide-slate-100' },
+                                            stdUnitCalc.meas.fieldRows.map(r =>
+                                                e('tr', { key: r.key, className: r.count > 0 ? 'bg-indigo-50/40' : 'hover:bg-slate-50' },
+                                                    e('td', { className: 'px-3 py-1.5 font-bold text-slate-700' },
+                                                        e('span', { className: 'text-slate-400 font-mono mr-1.5' }, r.code),
+                                                        r.name
+                                                    ),
+                                                    e('td', { className: 'px-2 py-1 text-center' },
+                                                        e('input', {
+                                                            type: 'number', min: 0,
+                                                            value: stdUnit.meas.counts[r.key] || '',
+                                                            placeholder: '0',
+                                                            onChange: ev => {
+                                                                const v = Math.max(0, Number(ev.target.value) || 0);
+                                                                setStdUnit(p => ({ ...p, meas: { ...p.meas, counts: { ...p.meas.counts, [r.key]: v } } }));
+                                                            },
+                                                            className: 'w-20 px-2 py-1 rounded border border-slate-200 text-right font-black bg-white focus:border-indigo-500 outline-none',
+                                                        })
+                                                    ),
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-600' }, r.af ? r.af.toFixed(3) : '-'),
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-600' }, r.ag ? r.ag.toFixed(3) : '-')
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            ),
+                            // 5. 시료 분석 (16종)
+                            e('div', { className: 'bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden' },
+                                e('div', { className: 'px-4 py-2.5 bg-slate-100 border-b flex justify-between items-center text-xs font-black text-slate-700 shrink-0' },
+                                    e('span', null, '5. 시료 분석 (16종)'),
+                                    e('span', { className: 'text-indigo-600' }, `소계 ${stdUnitCalc.meas.totalAnalysisSamples}건 · 별도분석비 ${fmt(Math.round(stdUnitCalc.meas.analysisSeparateTotal))}원`)
+                                ),
+                                e('div', { className: 'flex-1 overflow-y-auto' },
+                                    e('table', { className: 'w-full text-xs border-collapse' },
+                                        e('thead', { className: 'bg-slate-50 sticky top-0 border-b text-[11px] text-slate-500' },
+                                            e('tr', null,
+                                                e('th', { className: 'p-2 text-left' }, '분석방법'),
+                                                e('th', { className: 'p-2 text-center w-20' }, '시료 수'),
+                                                e('th', { className: 'p-2 text-center w-16' }, '물질수'),
+                                                e('th', { className: 'p-2 text-right w-16' }, '환산'),
+                                                e('th', { className: 'p-2 text-right w-24' }, '별도분석(원)')
+                                            )
+                                        ),
+                                        e('tbody', { className: 'divide-y divide-slate-100' },
+                                            stdUnitCalc.meas.analysisRows.map(r =>
+                                                e('tr', { key: r.key, className: r.count > 0 ? 'bg-indigo-50/40' : 'hover:bg-slate-50' },
+                                                    e('td', { className: 'px-3 py-1.5 font-bold text-slate-700' },
+                                                        e('span', { className: 'text-slate-400 font-mono mr-1.5' }, r.code),
+                                                        r.name
+                                                    ),
+                                                    e('td', { className: 'px-2 py-1 text-center' },
+                                                        e('input', {
+                                                            type: 'number', min: 0,
+                                                            value: stdUnit.meas.counts[r.key] || '',
+                                                            placeholder: '0',
+                                                            onChange: ev => {
+                                                                const v = Math.max(0, Number(ev.target.value) || 0);
+                                                                setStdUnit(p => ({ ...p, meas: { ...p.meas, counts: { ...p.meas.counts, [r.key]: v } } }));
+                                                            },
+                                                            className: 'w-16 px-2 py-1 rounded border border-slate-200 text-right font-black bg-white focus:border-indigo-500 outline-none',
+                                                        })
+                                                    ),
+                                                    e('td', { className: 'px-1 py-1 text-center' },
+                                                        r.isGcms
+                                                            ? e('input', {
+                                                                type: 'number', min: 0,
+                                                                value: stdUnit.meas.gcmsChemCount || '',
+                                                                placeholder: '0',
+                                                                title: 'GC/MS 분석 물질 수',
+                                                                onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, gcmsChemCount: Math.max(0, Number(ev.target.value) || 0) } })),
+                                                                className: 'w-14 px-1.5 py-1 rounded border border-indigo-200 text-right font-bold bg-white',
+                                                            })
+                                                            : e('span', { className: 'text-slate-300' }, '-')
+                                                    ),
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-500' }, r.z ? r.z.toFixed(2) : '-'),
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono font-bold text-slate-700' }, r.al ? fmt(Math.round(r.al)) : '-')
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                    :
                 // ── 오른쪽 패널: 완전 엑셀 그리드 ────────────────────────
                 e('div', { className: 'flex-[3] min-w-[700px] flex flex-col p-5 overflow-hidden' },
                     e('div', { className: 'flex items-center justify-between mb-3 shrink-0' },

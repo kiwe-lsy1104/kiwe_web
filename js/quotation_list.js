@@ -112,7 +112,7 @@ export function QuotationList({ onNew, onEdit }) {
             ),
             e('div', { className: 'flex items-center gap-1.5' },
                 e('span', { className: 'text-xs text-slate-400 font-bold' }, '종류:'),
-                ['전체', '측정', '용역', '장비대여'].map(t => e(Tab, { key: t, label: t, val: t, cur: typeF, set: setTypeF }))
+                ['전체', '측정', '용역', '장비대여', '표준품셈'].map(t => e(Tab, { key: t, label: t, val: t, cur: typeF, set: setTypeF }))
             ),
             e('div', { className: 'flex items-center gap-1.5' },
                 e('span', { className: 'text-xs text-slate-400 font-bold' }, '비용지원:'),
