@@ -1483,14 +1483,28 @@ function RecordsManagement() {
             if (field === 'report_date' && value) {
                 updated.is_fixed = 'y';
             }
+            // 신규 입력 시 측정 시작일에 맞춰 대상연도/반기구분 자동 동기화 ('연간' 수동 선택은 유지)
+            if (field === 'start_date' && value && !editingId) {
+                const m = String(value).match(/^(\d{4})-(\d{2})-\d{2}/);
+                if (m) {
+                    updated.target_year = m[1];
+                    if (prev.half_year !== '연간') {
+                        updated.half_year = Number(m[2]) <= 6 ? '상반기' : '하반기';
+                    }
+                }
+            }
             return updated;
         });
     };
 
-    const recalculateSequences = async (office, year, half) => {
+    const recalculateSequences = async (office, year, half, visited = new Set()) => {
+        if (!year || !half) return;
         const targetGroupCode = getOfficeCode(office);
         const searchYear = String(year);
         const searchHalf = String(half);
+        const visitKey = `${targetGroupCode}::${searchYear}::${searchHalf}`;
+        if (visited.has(visitKey)) return;
+        visited.add(visitKey);
 
         console.log(`[Recalc] Request - Group: ${targetGroupCode}, Year: ${searchYear}, Half: ${searchHalf}`);
 
@@ -1507,34 +1521,41 @@ function RecordsManagement() {
             return;
         }
 
-        console.log(`[Recalc] Raw Data Count: ${allRecords.length}`);
+        // Filter group by code mapping AND work_type (treat null/empty as '측정'),
+        // 정렬 기준: 측정 시작일(start_date) 오름차순 -> 종료일 -> id (양일 측정이어도 시작일 기준)
+        const groupRecords = allRecords
+            .filter(r => {
+                const wType = r.work_type || '측정';
+                const oCode = getOfficeCode(r.office_name);
+                return wType === '측정' && oCode === targetGroupCode;
+            })
+            .sort((a, b) => {
+                const sa = a.start_date || '9999-12-31';
+                const sb = b.start_date || '9999-12-31';
+                if (sa !== sb) return sa.localeCompare(sb);
+                const ea = a.end_date || '9999-12-31';
+                const eb = b.end_date || '9999-12-31';
+                if (ea !== eb) return ea.localeCompare(eb);
+                return (Number(a.id) || 0) - (Number(b.id) || 0);
+            });
 
-        // Filter group by code mapping AND work_type (treat null/empty as '측정')
-        const groupRecords = allRecords.filter(r => {
-            const wType = r.work_type || '측정';
-            const oCode = getOfficeCode(r.office_name);
-            const isMatch = wType === '측정' && oCode === targetGroupCode;
-
-            // Debug each potential match
-            if (oCode === targetGroupCode) {
-                console.log(`[Recalc Detail] Match Check: ${r.com_name} | work_type: ${r.work_type} | Match: ${isMatch}`);
+        if (groupRecords.length === 0) {
+            if (searchHalf === '상반기') {
+                await recalculateSequences(office, searchYear, '하반기', visited);
             }
-            return isMatch;
-        });
-
-        console.log(`[Recalc] FINAL GROUP MEMBERS:`, groupRecords.map(r => r.com_name));
-        console.log(`[Recalc] Group size: ${groupRecords.length}`);
-
-        if (groupRecords.length === 0) return;
+            return;
+        }
 
         let updates = [];
 
         // 1. Identify used slots from Locked Records
+        // (5인 이상 전용 번호는 5인 이상 고정 기록만 점유 — 5인 미만 기록이 빌려 쓴 O5 번호로 슬롯을 막지 않도록 분리)
         const lockedRecords = groupRecords.filter(r => (r.is_fixed === 'y' || r.report_date));
         const usedHalfAll = new Set(lockedRecords.map(r => Number(r.half_all)).filter(n => n > 0));
-        const usedHalfO5 = new Set(lockedRecords.map(r => Number(r.half_o5)).filter(n => n > 0));
         const usedYearAll = new Set(lockedRecords.map(r => Number(r.year_all)).filter(n => n > 0));
-        const usedYearO5 = new Set(lockedRecords.map(r => Number(r.year_o5)).filter(n => n > 0));
+        const lockedO5Records = lockedRecords.filter(r => (Number(r.worker_cnt) || 0) >= 5);
+        const usedHalfO5 = new Set(lockedO5Records.map(r => Number(r.half_o5)).filter(n => n > 0));
+        const usedYearO5 = new Set(lockedO5Records.map(r => Number(r.year_o5)).filter(n => n > 0));
 
         let h_all_ctr = 1;
         let h_o5_ctr = 1;
@@ -1628,13 +1649,17 @@ function RecordsManagement() {
         if (updates.length > 0) {
             for (let u of updates) {
                 const { target_id, ...payload } = u;
-                console.log(`[Recalc] Updating ID ${target_id}:`, payload);
                 const { error: updErr } = await supabase.from('kiwe_records').update(payload).eq('id', target_id);
                 if (updErr) console.error(`[Recalc] Update failed for ID ${target_id}:`, updErr);
             }
             console.log(`[Recalc] Successfully processed ${updates.length} updates.`);
         } else {
             console.log('[Recalc] No changes needed for any records in this group.');
+        }
+
+        // 상반기가 변경되면 같은 연도의 하반기 연간번호(year_all / year_o5)도 연쇄 재계산
+        if (searchHalf === '상반기') {
+            await recalculateSequences(office, searchYear, '하반기', visited);
         }
     };
 
@@ -1718,6 +1743,7 @@ function RecordsManagement() {
 
             let error;
             let savedId = editingId;
+            const prevRec = editingId ? records.find(r => r.id === editingId) : null;
 
             if (editingId) {
                 const res = await supabase.from('kiwe_records').update(recordToSave).eq('id', editingId);
@@ -1732,8 +1758,22 @@ function RecordsManagement() {
 
             if (error) throw error;
 
-            // Trigger Recalculation for the group
-            await recalculateSequences(recordToSave.office_name, recordToSave.target_year, recordToSave.half_year);
+            // 수정 시 이전 그룹(지청/연도/반기/업무구분)이 달라졌으면 기존 그룹도 함께 재계산
+            if (prevRec && (prevRec.work_type || '측정') === '측정') {
+                const sameGroup =
+                    getOfficeCode(prevRec.office_name) === getOfficeCode(recordToSave.office_name) &&
+                    String(prevRec.target_year) === String(recordToSave.target_year) &&
+                    String(prevRec.half_year) === String(recordToSave.half_year) &&
+                    (recordToSave.work_type || '측정') === '측정';
+                if (!sameGroup) {
+                    await recalculateSequences(prevRec.office_name, prevRec.target_year, prevRec.half_year);
+                }
+            }
+
+            // Trigger Recalculation for the current group (if 측정)
+            if ((recordToSave.work_type || '측정') === '측정') {
+                await recalculateSequences(recordToSave.office_name, recordToSave.target_year, recordToSave.half_year);
+            }
 
             alert(editingId ? '기록이 수정되었습니다.' : '기록이 저장되었습니다.');
             setIsModalOpen(false); fetchData();
@@ -1744,32 +1784,68 @@ function RecordsManagement() {
     };
 
     const toggleFix = async (rec) => {
+        if (rec.report_date) {
+            alert('전산보고 일자가 입력된 기록은 번호 고정을 해제할 수 없습니다.\n(해제가 필요하면 수정 창에서 전산보고 일자를 비워주세요.)');
+            return;
+        }
         const newVal = rec.is_fixed === 'y' ? 'n' : 'y';
-        // If unlocking, and report_date exists, maybe warn? User said "is_fixed 'y' OR report_date". 
-        // If report_date exists, it's effectively locked regardless of is_fixed. 
-        // But we'll allow toggling the flag.
-
-        const { error } = await supabase.from('kiwe_records').update({ is_fixed: newVal }).eq('id', rec.id);
-        if (error) {
-            alert('변경 실패');
-        } else {
-            // If we just UNLOCKED it, maybe we should trigger recalc? 
-            // The user didn't explicitly ask for recalc on toggle, but it makes sense. 
-            // However, to be safe, let's just refresh data. Recalc happens on SAVE.
-            fetchData();
+        setLoading(true);
+        try {
+            const { error } = await supabase.from('kiwe_records').update({ is_fixed: newVal }).eq('id', rec.id);
+            if (error) {
+                alert('변경 실패');
+                return;
+            }
+            if ((rec.work_type || '측정') === '측정') {
+                await recalculateSequences(rec.office_name, rec.target_year, rec.half_year);
+            }
+            await fetchData();
+        } finally {
+            setLoading(false);
         }
     };
 
     const handleDelete = async (id) => {
         if (!confirm('정말로 삭제하시겠습니까?')) return;
+        const targetRec = records.find(r => r.id === id);
+        setLoading(true);
         try {
             const { error } = await supabase.from('kiwe_records').delete().eq('id', id);
             if (error) throw error;
-            alert('삭제되었습니다.'); fetchData();
+            if (targetRec && (targetRec.work_type || '측정') === '측정') {
+                await recalculateSequences(targetRec.office_name, targetRec.target_year, targetRec.half_year);
+            }
+            alert('삭제되었습니다.');
+            await fetchData();
         }
         catch (err) {
             console.error('Error deleting record:', err);
             alert('삭제 실패: ' + (err.message || '알 수 없는 오류'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleManualResequence = async () => {
+        const tYear = yearFilter === '전체' ? String(currentYear) : String(yearFilter);
+        const tHalf = halfYearFilter === '전체' ? defaultHalf : halfYearFilter;
+        const offices = (officeFilter === '전체' || officeFilter === '기타')
+            ? ['안산', '경기', '평택', '서울서부']
+            : [officeFilter];
+
+        if (!confirm(`${tYear}년 ${tHalf} (${offices.join(', ')}) 미고정 카드의 지정번호를 측정시작일 순으로 재정렬하시겠습니까?`)) return;
+        setLoading(true);
+        try {
+            for (const off of offices) {
+                await recalculateSequences(off, tYear, tHalf);
+            }
+            await fetchData();
+            alert('지정번호가 측정시작일 순으로 재정렬되었습니다.');
+        } catch (err) {
+            console.error('Resequence error:', err);
+            alert('재정렬 중 오류가 발생했습니다: ' + (err.message || '알 수 없는 오류'));
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -1819,7 +1895,15 @@ function RecordsManagement() {
 
     const sortedRecords = useMemo(() => {
         return [...filteredRecords].sort((a, b) => {
-            // 1. Compare Measurement End Date (Priority 1)
+            // 1. Compare Measurement Start Date (Priority 1 — 지정번호 부여 기준과 일치)
+            const sDateA = a.start_date || '';
+            const sDateB = b.start_date || '';
+            if (sDateA !== sDateB) {
+                if (sortOrder === 'desc') return sDateB.localeCompare(sDateA);
+                return sDateA.localeCompare(sDateB);
+            }
+
+            // 2. Compare Measurement End Date (Priority 2)
             const dateA = a.end_date || '';
             const dateB = b.end_date || '';
             if (dateA !== dateB) {
@@ -1827,14 +1911,14 @@ function RecordsManagement() {
                 return dateA.localeCompare(dateB);
             }
 
-            // 2. Compare half_all (Designation Number) (Priority 2)
+            // 3. Compare half_all (Designation Number) (Priority 3)
             const serialA = parseInt(a.half_all) || 0;
             const serialB = parseInt(b.half_all) || 0;
             if (serialA !== serialB) {
                 return sortOrder === 'desc' ? serialB - serialA : serialA - serialB;
             }
 
-            // 3. Compare id for stable sort if everything else is equal
+            // 4. Compare id for stable sort if everything else is equal
             return b.id - a.id;
         });
     }, [filteredRecords, sortOrder]);
@@ -2006,7 +2090,16 @@ function RecordsManagement() {
                             className: "flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-sm font-bold hover:bg-slate-200 transition-colors"
                         },
                             e(ListFilter, { size: 16 }),
-                            sortOrder === 'desc' ? "최신순" : "과거순"
+                            sortOrder === 'desc' ? "최신순(시작일)" : "과거순(시작일)"
+                        ),
+                        e('button', {
+                            onClick: handleManualResequence,
+                            disabled: loading,
+                            title: "고정되지 않은 카드의 지정번호를 측정시작일 순으로 즉시 재정렬",
+                            className: "flex items-center gap-1.5 px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold hover:bg-amber-100 transition-colors"
+                        },
+                            e(Calculator, { size: 15 }),
+                            "번호 재정렬"
                         ),
                         e('div', { className: "flex-1" }),
                         e('button', {
