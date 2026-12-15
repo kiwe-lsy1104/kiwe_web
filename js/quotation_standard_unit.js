@@ -168,14 +168,23 @@ export function calculateStandardUnit(cfg) {
         },
     ];
 
-    const preManSpecial = excelRound(preRows.reduce((s, r) => s + r.manSpecial, 0), 3);
-    const preManSenior = excelRound(preRows.reduce((s, r) => s + r.manSenior, 0), 3);
+    const attachPreRowCost = (r) => {
+        const ah = (r.manSpecial * w.special) + (r.manSenior * w.senior);
+        const ai = ah * (preOverheadRate / 100);
+        const aj = (ah + ai) * (preTechRate / 100);
+        return { ...r, ah, ai, aj, al: ah + ai + aj };
+    };
+
+    const preOverheadRate = Number(preIn.overheadRate) || 0;
+    const preTechRate = Number(preIn.techFeeRate) || 0;
+    const preRowsWithCost = preRows.map(attachPreRowCost);
+
+    const preManSpecial = excelRound(preRowsWithCost.reduce((s, r) => s + r.manSpecial, 0), 3);
+    const preManSenior = excelRound(preRowsWithCost.reduce((s, r) => s + r.manSenior, 0), 3);
     const preLaborSpecial = preManSpecial * w.special;
     const preLaborSenior = preManSenior * w.senior;
     const preDirectLabor = preLaborSpecial + preLaborSenior;
     const preDirectExp = preIn.directExpAuto ? preDirectLabor * 0.1 : (Number(preIn.directExpManual) || 0);
-    const preOverheadRate = Number(preIn.overheadRate) || 0;
-    const preTechRate = Number(preIn.techFeeRate) || 0;
     const preOverhead = preDirectLabor * (preOverheadRate / 100);
     const preTechFee = (preDirectLabor + preOverhead) * (preTechRate / 100);
     const preTotalRaw = preDirectLabor + preDirectExp + preOverhead + preTechFee;
@@ -192,12 +201,19 @@ export function calculateStandardUnit(cfg) {
     const mTechRate = Number(mIn.techFeeRate) || 0;
     const gcmsChemCnt = Math.min(15, Math.max(0, Number(mIn.gcmsChemCount) || 0));
 
+    const attachMeasRowCost = (r) => {
+        const ah = ((r.ad || 0) * w.special) + ((r.ae || 0) * w.senior) + ((r.af || 0) * w.mid) + ((r.ag || 0) * w.junior);
+        const ai = ah * (mOverheadRate / 100);
+        const aj = (ah + ai) * (mTechRate / 100);
+        return { ...r, ah, ai, aj, ak: r.ak || 0, al: ah + ai + aj };
+    };
+
     const fieldRows = FIELD_COLLECTION_DEFS.map((d) => {
         const n = Math.max(0, Number(mIn.counts[d.key]) || 0);
         const z = n;
         const af = excelRound(d.m * z, 3);
         const ag = excelRound(d.j * z, 3);
-        return { ...d, count: n, z, ad: 0, ae: 0, af, ag };
+        return attachMeasRowCost({ ...d, count: n, z, ad: 0, ae: 0, af, ag });
     });
 
     const analysisRows = SAMPLE_ANALYSIS_DEFS.map((d) => {
@@ -214,11 +230,7 @@ export function calculateStandardUnit(cfg) {
         }
         const af = d.juniorOnly ? 0 : excelRound(d.m * z, 3);
         const ag = excelRound(d.j * z, 3);
-        const ah = (af * w.mid) + (ag * w.junior);
-        const ai = ah * (mOverheadRate / 100);
-        const aj = (ah + ai) * (mTechRate / 100);
-        const al = ah + ai + aj;
-        return { ...d, count: n, z, ad: 0, ae: 0, af, ag, ah, ai, aj, ak: 0, al };
+        return attachMeasRowCost({ ...d, count: n, z, ad: 0, ae: 0, af, ag });
     });
 
     const totalFieldSamples = fieldRows.reduce((s, r) => s + r.count, 0);
@@ -230,24 +242,24 @@ export function calculateStandardUnit(cfg) {
     const z26 = measWorkers > 0 ? excelRound(Math.pow(measWorkers / 10, 0.7), 3) : 0;
     const ab26 = (measWorkers > 0 && totalSamples > 0) ? excelRound(Math.pow(totalSamples / (measWorkers * 2), 0.7), 3) : 0;
     const prod26 = z26 * ab26 * hasAnalysisFactor;
-    const row26 = {
-        row: 26, code: '1', name: '1. 예비조사(서류검토)', unit: '10명',
+    const row26 = attachMeasRowCost({
+        row: 26, code: '1', name: '1. 예비조사(서류검토)', unit: '식',
         z: z26, aa: null, ab: ab26, ac: hasAnalysisFactor,
         ad: excelRound(0.05 * prod26, 3),
         ae: excelRound(0.05 * prod26, 3),
         af: 0, ag: 0,
-    };
+    });
 
     // 2. 측정 장비 준비
     const z27 = measWorkers > 0 ? excelRound(measWorkers / 10, 3) : 0;
     const ab27 = ab26;
-    const row27 = {
-        row: 27, code: '2', name: '2. 측정 장비 준비', unit: '10명',
+    const row27 = attachMeasRowCost({
+        row: 27, code: '2', name: '2. 측정 장비 준비', unit: '식',
         z: z27, aa: null, ab: ab27, ac: null,
         ad: 0, ae: 0,
         af: excelRound(0.15 * z27 * ab27, 3),
         ag: 0,
-    };
+    });
 
     // 3. 현장 시료 채취
     let z28 = 0;
@@ -256,32 +268,32 @@ export function calculateStandardUnit(cfg) {
             ? excelRound((0.75 * normalSites) + (1.5 * islandSites) + (0.02 * totalSamples), 3)
             : excelRound((0.03 * measWorkers) + (1.5 * islandSites) + (0.02 * totalSamples), 3);
     }
-    const row28 = {
-        row: 28, code: '3', name: '3. 현장 시료 채취', unit: '사업장',
+    const row28 = attachMeasRowCost({
+        row: 28, code: '3', name: '3. 현장 시료 채취', unit: '식',
         z: z28, aa: measSecFactor, ab: null, ac: null,
         ad: 0, ae: 0, af: 0,
         ag: excelRound(1 * z28 * measSecFactor, 3),
-    };
+    });
 
     // 6. 지원업무
     const z64 = supportCnt;
-    const row64 = {
+    const row64 = attachMeasRowCost({
         row: 64, code: '6', name: '6. 지원업무', unit: '회',
         z: z64, aa: null, ab: null, ac: null,
         ad: excelRound(0.4 * z64, 3),
         ae: 0, af: 0, ag: 0,
-    };
+    });
 
     // 7. 결과보고서 작성
     const z65 = totalSamples > 0 ? excelRound(Math.pow(totalSamples / 10, 0.7), 3) : 0;
-    const row65 = {
-        row: 65, code: '7', name: '7. 결과보고서 작성', unit: '10건',
+    const row65 = attachMeasRowCost({
+        row: 65, code: '7', name: '7. 결과보고서 작성', unit: '식',
         z: z65, aa: null, ab: null, ac: hasAnalysisFactor,
         ad: excelRound(0.2 * z65 * hasAnalysisFactor, 3),
         ae: 0,
         af: excelRound(0.4 * z65 * hasAnalysisFactor, 3),
         ag: excelRound(0.4 * z65 * hasAnalysisFactor, 3),
-    };
+    });
 
     const allMeasRows = [row26, row27, row28, ...fieldRows, ...analysisRows, row64, row65];
     const mManSpecial = excelRound(allMeasRows.reduce((s, r) => s + (r.ad || 0), 0), 3);
@@ -315,7 +327,7 @@ export function calculateStandardUnit(cfg) {
             convFactor: preConv,
             secFactor: preSecFactor,
             msdsFactor,
-            rows: preRows,
+            rows: preRowsWithCost,
             manSpecial: preManSpecial,
             manSenior: preManSenior,
             laborSpecial: preLaborSpecial,
@@ -721,120 +733,81 @@ export function openStandardUnitPdfPreview(hdr, cfg, calc, finalTotals) {
     const activeFieldRows = calc.meas.fieldRows.filter((r) => r.count > 0);
     const activeAnalysisRows = calc.meas.analysisRows.filter((r) => r.count > 0);
 
+    const renderCostRow = (name, unit, qty, ah, overheadTech, al) => `
+        <tr>
+            <td>${escHtml(name)}</td>
+            <td class="c">${escHtml(unit)}</td>
+            <td class="r">${fmt(qty)}</td>
+            <td class="r">${ah !== null ? fmt(Math.round(ah)) : '-'}</td>
+            <td class="r">${overheadTech !== null ? fmt(Math.round(overheadTech)) : '-'}</td>
+            <td class="r" style="font-weight:bold;">${fmt(Math.round(al))}</td>
+        </tr>`;
+
     const preSectionHtml = cfg.includePre ? `
-        <div class="sec-title">1. 예비조사 표준품셈 산출내역 (${calc.config.wages.yearLabel})</div>
+        <div class="sec-title">1. 예비조사 산출내역 (${calc.config.wages.yearLabel})</div>
         <div class="meta-line">
             비사무직: <b>${calc.pre.nonOfficeWorkers}명</b>${calc.pre.nonOfficeWorkers !== calc.pre.appliedNonOfficeWorkers ? ` (5인 미만 기준 → <b>${calc.pre.appliedNonOfficeWorkers}명</b> 적용)` : ''} | 사무직: <b>${calc.pre.officeWorkers}명</b> (전체 ${calc.pre.totalWorkers}명) |
             보안시설물: <b>${cfg.pre.hasSecurity}</b> | MSDS: <b>${cfg.pre.msdsCount}종</b> |
-            제경비: <b>${cfg.pre.overheadRate}%</b> | 기술료: <b>${cfg.pre.techFeeRate}%</b>
+            제경비 <b>${cfg.pre.overheadRate}%</b> · 기술료 <b>${cfg.pre.techFeeRate}%</b>
         </div>
-        <table class="bold-border small-tbl">
+        <table class="bold-border small-tbl" style="margin-bottom:4mm;">
             <thead>
                 <tr>
-                    <th style="width:28%;">기본업무</th>
-                    <th style="width:10%;">단위</th>
-                    <th style="width:12%;">환산계수</th>
-                    <th style="width:14%;">보정(보안/MSDS)</th>
-                    <th style="width:18%;">특급기술자(인·일)</th>
-                    <th style="width:18%;">고급기술자(인·일)</th>
+                    <th style="width:34%;">구 분 (기본업무)</th>
+                    <th style="width:8%;">단위</th>
+                    <th style="width:8%;">수량</th>
+                    <th style="width:16%;">직접인건비(원)</th>
+                    <th style="width:16%;">제경비·기술료(원)</th>
+                    <th style="width:18%;">소계(원)</th>
                 </tr>
             </thead>
             <tbody>
-                ${calc.pre.rows.map((r) => `
-                    <tr>
-                        <td>${escHtml(r.name)}</td>
-                        <td class="c">${escHtml(r.unit)}</td>
-                        <td class="c">${r.conv}</td>
-                        <td class="c">${r.sec ? `${r.sec} / ${r.msds}` : '-'}</td>
-                        <td class="r">${r.manSpecial ? r.manSpecial.toFixed(3) : '-'}</td>
-                        <td class="r">${r.manSenior ? r.manSenior.toFixed(3) : '-'}</td>
-                    </tr>`).join('')}
+                ${calc.pre.rows.map((r) => renderCostRow(r.name, '식', 1, r.ah, r.ai + r.aj, r.al)).join('')}
+                ${calc.pre.directExp > 0 ? renderCostRow('4. 직접경비 (출장·자료 등)', '식', 1, null, null, calc.pre.directExp) : ''}
                 <tr class="subrow">
-                    <td colspan="4" class="c">투입인원수 소계 / 직접인건비</td>
-                    <td class="r">${calc.pre.manSpecial.toFixed(3)} (${fmt(Math.round(calc.pre.laborSpecial))}원)</td>
-                    <td class="r">${calc.pre.manSenior.toFixed(3)} (${fmt(Math.round(calc.pre.laborSenior))}원)</td>
+                    <td colspan="3" class="c">예비조사 대가 합계</td>
+                    <td class="r">${fmt(Math.round(calc.pre.directLabor))}</td>
+                    <td class="r">${fmt(Math.round(calc.pre.overhead + calc.pre.techFee))}</td>
+                    <td class="r" style="background:#eef2ff;font-weight:900;">${fmt(calc.pre.total)}</td>
                 </tr>
             </tbody>
-        </table>
-        <table class="bold-border small-tbl" style="margin-bottom:4mm;">
-            <tr>
-                <th>직접인건비</th><td class="r">${fmt(Math.round(calc.pre.directLabor))}</td>
-                <th>직접경비</th><td class="r">${fmt(Math.round(calc.pre.directExp))}</td>
-                <th>제경비(${cfg.pre.overheadRate}%)</th><td class="r">${fmt(Math.round(calc.pre.overhead))}</td>
-                <th>기술료(${cfg.pre.techFeeRate}%)</th><td class="r">${fmt(Math.round(calc.pre.techFee))}</td>
-                <th style="background:#e0e7ff;">예비조사 대가</th><td class="r" style="font-weight:900;background:#eef2ff;">${fmt(calc.pre.total)}</td>
-            </tr>
         </table>
     ` : '';
 
     const measSectionHtml = cfg.includeMeas ? `
-        <div class="sec-title">${cfg.includePre ? '2' : '1'}. 측정 및 분석 표준품셈 산출내역 (${calc.config.wages.yearLabel})</div>
+        <div class="sec-title">${cfg.includePre ? '2' : '1'}. 측정 및 분석 산출내역 (${calc.config.wages.yearLabel})</div>
         <div class="meta-line">
-            측정대상인원: <b>${cfg.meas.measWorkers}명</b> | 사업장: <b>일반 ${cfg.meas.normalSites} / 도서 ${cfg.meas.islandSites}</b> |
+            측정대상인원(시료착용): <b>${cfg.meas.measWorkers}명</b> | 사업장: <b>일반 ${cfg.meas.normalSites} / 도서 ${cfg.meas.islandSites}</b> |
             총 시료수: <b>${calc.meas.totalSamples}건</b> (현장 ${calc.meas.totalFieldSamples} · 분석 ${calc.meas.totalAnalysisSamples}) |
-            지원업무: <b>${cfg.meas.supportCount}회</b> | 보안시설물: <b>${cfg.meas.hasSecurity}</b>
+            보안시설물: <b>${cfg.meas.hasSecurity}</b> | 제경비 <b>${cfg.meas.overheadRate}%</b> · 기술료 <b>${cfg.meas.techFeeRate}%</b>
         </div>
         <table class="bold-border small-tbl">
             <thead>
                 <tr>
-                    <th style="width:28%;">기본 / 세부 업무</th>
+                    <th style="width:34%;">세부 항목 (측정·분석 내역)</th>
                     <th style="width:8%;">단위</th>
-                    <th style="width:10%;">입력수량</th>
-                    <th style="width:10%;">환산계수</th>
-                    <th style="width:11%;">특급(인·일)</th>
-                    <th style="width:11%;">고급(인·일)</th>
-                    <th style="width:11%;">중급(인·일)</th>
-                    <th style="width:11%;">초급(인·일)</th>
+                    <th style="width:8%;">수량</th>
+                    <th style="width:16%;">직접인건비(원)</th>
+                    <th style="width:16%;">제경비·기술료(원)</th>
+                    <th style="width:18%;">소계(원)</th>
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td>1. 예비조사(서류검토)</td><td class="c">10명</td><td class="r">${cfg.meas.measWorkers}</td><td class="r">${calc.meas.row26.z}</td>
-                    <td class="r">${calc.meas.row26.ad.toFixed(3)}</td><td class="r">${calc.meas.row26.ae.toFixed(3)}</td><td class="c">-</td><td class="c">-</td>
-                </tr>
-                <tr>
-                    <td>2. 측정 장비 준비</td><td class="c">10명</td><td class="r">${cfg.meas.measWorkers}</td><td class="r">${calc.meas.row27.z}</td>
-                    <td class="c">-</td><td class="c">-</td><td class="r">${calc.meas.row27.af.toFixed(3)}</td><td class="c">-</td>
-                </tr>
-                <tr>
-                    <td>3. 현장 시료 채취</td><td class="c">사업장</td><td class="r">${calc.meas.totalSites}</td><td class="r">${calc.meas.row28.z}</td>
-                    <td class="c">-</td><td class="c">-</td><td class="c">-</td><td class="r">${calc.meas.row28.ag.toFixed(3)}</td>
-                </tr>
-                ${activeFieldRows.map((r) => `
-                    <tr>
-                        <td>${escHtml(r.code)} ${escHtml(r.name)}</td><td class="c">건</td><td class="r">${r.count}</td><td class="r">${r.z}</td>
-                        <td class="c">-</td><td class="c">-</td><td class="r">${r.af.toFixed(3)}</td><td class="r">${r.ag.toFixed(3)}</td>
-                    </tr>`).join('')}
-                ${activeAnalysisRows.map((r) => `
-                    <tr>
-                        <td>${escHtml(r.code)} ${escHtml(r.name)}</td><td class="c">건</td><td class="r">${r.count}</td><td class="r">${r.z}</td>
-                        <td class="c">-</td><td class="c">-</td><td class="r">${r.af ? r.af.toFixed(3) : '-'}</td><td class="r">${r.ag.toFixed(3)}</td>
-                    </tr>`).join('')}
-                <tr>
-                    <td>6. 지원업무</td><td class="c">회</td><td class="r">${cfg.meas.supportCount}</td><td class="r">${calc.meas.row64.z}</td>
-                    <td class="r">${calc.meas.row64.ad.toFixed(3)}</td><td class="c">-</td><td class="c">-</td><td class="c">-</td>
-                </tr>
-                <tr>
-                    <td>7. 결과보고서 작성</td><td class="c">10건</td><td class="r">${calc.meas.totalSamples}</td><td class="r">${calc.meas.row65.z}</td>
-                    <td class="r">${calc.meas.row65.ad.toFixed(3)}</td><td class="c">-</td><td class="r">${calc.meas.row65.af.toFixed(3)}</td><td class="r">${calc.meas.row65.ag.toFixed(3)}</td>
-                </tr>
+                ${renderCostRow('1. 예비조사(서류검토)', '식', 1, calc.meas.row26.ah, calc.meas.row26.ai + calc.meas.row26.aj, calc.meas.row26.al)}
+                ${renderCostRow('2. 측정 장비 준비', '식', 1, calc.meas.row27.ah, calc.meas.row27.ai + calc.meas.row27.aj, calc.meas.row27.al)}
+                ${renderCostRow('3. 현장 시료 채취', '식', 1, calc.meas.row28.ah, calc.meas.row28.ai + calc.meas.row28.aj, calc.meas.row28.al)}
+                ${activeFieldRows.map((r) => renderCostRow(`${r.code} ${r.name}`, '건', r.count, r.ah, r.ai + r.aj, r.al)).join('')}
+                ${activeAnalysisRows.map((r) => renderCostRow(`${r.code} ${r.name}`, '건', r.count, r.ah, r.ai + r.aj, r.al)).join('')}
+                ${cfg.meas.supportCount > 0 ? renderCostRow('6. 지원업무', '회', cfg.meas.supportCount, calc.meas.row64.ah, calc.meas.row64.ai + calc.meas.row64.aj, calc.meas.row64.al) : ''}
+                ${renderCostRow('7. 결과보고서 작성', '식', 1, calc.meas.row65.ah, calc.meas.row65.ai + calc.meas.row65.aj, calc.meas.row65.al)}
+                ${calc.meas.directExp > 0 ? renderCostRow('8. 직접경비 (출장·현장운영 등)', '식', 1, null, null, calc.meas.directExp) : ''}
                 <tr class="subrow">
-                    <td colspan="4" class="c">투입인원수(소계) / 직접인건비(원)</td>
-                    <td class="r">${calc.meas.manSpecial.toFixed(3)}<br><small>${fmt(Math.round(calc.meas.laborSpecial))}</small></td>
-                    <td class="r">${calc.meas.manSenior.toFixed(3)}<br><small>${fmt(Math.round(calc.meas.laborSenior))}</small></td>
-                    <td class="r">${calc.meas.manMid.toFixed(3)}<br><small>${fmt(Math.round(calc.meas.laborMid))}</small></td>
-                    <td class="r">${calc.meas.manJunior.toFixed(3)}<br><small>${fmt(Math.round(calc.meas.laborJunior))}</small></td>
+                    <td colspan="3" class="c">측정 및 분석 대가 합계</td>
+                    <td class="r">${fmt(Math.round(calc.meas.directLabor))}</td>
+                    <td class="r">${fmt(Math.round(calc.meas.overhead + calc.meas.techFee))}</td>
+                    <td class="r" style="background:#eef2ff;font-weight:900;">${fmt(calc.meas.total)}</td>
                 </tr>
             </tbody>
-        </table>
-        <table class="bold-border small-tbl">
-            <tr>
-                <th>직접인건비</th><td class="r">${fmt(Math.round(calc.meas.directLabor))}</td>
-                <th>직접경비</th><td class="r">${fmt(Math.round(calc.meas.directExp))}</td>
-                <th>제경비(${cfg.meas.overheadRate}%)</th><td class="r">${fmt(Math.round(calc.meas.overhead))}</td>
-                <th>기술료(${cfg.meas.techFeeRate}%)</th><td class="r">${fmt(Math.round(calc.meas.techFee))}</td>
-                <th style="background:#e0e7ff;">측정·분석 대가</th><td class="r" style="font-weight:900;background:#eef2ff;">${fmt(calc.meas.total)}</td>
-            </tr>
         </table>
     ` : '';
 
@@ -953,7 +926,7 @@ export function openStandardUnitPdfPreview(hdr, cfg, calc, finalTotals) {
         </tr>` : ''}
         <tr>
           <th class="label" style="background:#e5e7eb;font-size:11pt;height:10mm;">최종견적금액</th>
-          <td colspan="3" class="r" style="font-weight:900;font-size:16pt;padding-right:14px;">₩ ${fmt(total)} ${vat > 0 ? '<span style="font-size:9pt;font-weight:normal;">(VAT포함)</span>' : '<span style="font-size:9pt;font-weight:normal;">(부가세 별도)</span>'}</td>
+          <td colspan="3" class="r" style="font-weight:900;font-size:16pt;padding-right:14px;">₩ ${fmt(total)} ${vat > 0 ? '<span style="font-size:9pt;font-weight:normal;">(VAT포함)</span>' : '<span style="font-size:9pt;font-weight:normal;">(부가가치세 면제)</span>'}</td>
         </tr>
       </table>
 

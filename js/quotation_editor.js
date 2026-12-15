@@ -11,7 +11,7 @@ import {
     buildStandardUnitSummaryItems,
     exportStandardUnitExcel,
     openStandardUnitPdfPreview,
-} from './quotation_standard_unit.js?v=20261215_02';
+} from './quotation_standard_unit.js?v=20261215_03';
 import { Plus, Trash2, Search, Printer, Save, X, Eye, HelpCircle, Download } from 'https://esm.sh/lucide-react@0.263.1';
 
 const e = React.createElement;
@@ -1753,7 +1753,7 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                 e('div', { className: 'flex items-center gap-3' },
                     e('span', { className: 'text-lg font-black text-slate-700 flex items-center gap-2' },
                         editId ? `견적서 편집(${hdr.quote_no || '#' + editId})` : '새 견적서 작성',
-                        e('a', { href: 'manual.html#section-quotations', target: '_blank', className: 'p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors', title: '견적 관리 도움말 (새창)' },
+                        e('a', { href: isStandardUnit ? 'manual.html#section-standard-unit' : 'manual.html#section-quotation', target: '_blank', className: 'p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors', title: isStandardUnit ? '표준품셈 사용설명서 (새창)' : '견적 관리 도움말 (새창)' },
                             e(HelpCircle, { size: 18 })
                         )
                     ),
@@ -1962,7 +1962,12 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                         e('div', { className: 'bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex items-center justify-between' },
                             e('h3', { className: 'text-sm font-black text-indigo-800 flex items-center gap-2' },
                                 e('span', { className: 'w-5 h-5 bg-indigo-600 text-white rounded text-[10px] flex items-center justify-center font-black' }, '2'),
-                                '표준품셈 기준 · 예비조사 & 노임단가'
+                                '표준품셈 기준 · 예비조사 & 노임단가',
+                                e('a', {
+                                    href: 'manual.html#section-standard-unit', target: '_blank',
+                                    className: 'px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-600 hover:bg-indigo-100',
+                                    title: '표준품셈 산정 원리 및 사용설명서 열기',
+                                }, '📖 사용설명서')
                             ),
                             e('div', { className: 'flex items-center gap-3 text-xs font-bold' },
                                 e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900' },
@@ -1973,9 +1978,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                     e('input', { type: 'checkbox', checked: stdUnit.includeMeas, onChange: ev => setStdUnit(p => ({ ...p, includeMeas: ev.target.checked })) }),
                                     '측정·분석 포함'
                                 ),
-                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-slate-600' },
+                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-slate-500', title: '작업환경측정은 부가가치세 면제 대상입니다. 면세 외 과세 용역일 때만 체크하세요.' },
                                     e('input', { type: 'checkbox', checked: Boolean(stdUnit.includeVat), onChange: ev => setStdUnit(p => ({ ...p, includeVat: ev.target.checked })) }),
-                                    '부가세 10% 별도'
+                                    '부가세 10% (과세 시)'
                                 )
                             )
                         ),
@@ -2453,9 +2458,10 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                         e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm shrink-0 space-y-3' },
                             e('div', { className: 'grid grid-cols-7 gap-2.5 text-xs' },
                                 e('div', null,
-                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '측정대상인원(명)'),
+                                    e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5', title: '전체 근로자 수가 아니라 현장에서 측정기기를 착용하여 시료를 채취할 대상 인원수(Ht)입니다.' }, '측정대상인원(착용, 명)'),
                                     e('input', {
                                         type: 'number', min: 0, value: stdUnit.meas.measWorkers,
+                                        title: '현장에서 측정장비(펌프·소음계 등)를 착용하고 시료를 채취할 대상 인원수',
                                         onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, measWorkers: Number(ev.target.value) || 0 } })),
                                         className: 'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-black bg-indigo-50/30',
                                     })
@@ -2509,6 +2515,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                     })
                                 )
                             ),
+                            e('div', { className: 'text-[10.5px] text-slate-500 bg-indigo-50/50 border border-indigo-100 rounded-lg px-2.5 py-1.5' },
+                                '💡 ', e('b', { className: 'text-indigo-700' }, '측정대상인원(착용)'), ': 전체 근로자가 아닌 실제 측정기기 착용 인원수(Ht) | 기술등급(특급·고급·중급·초급)은 정부 고시 표준품셈 기준이 자동 적용됩니다.'
+                            ),
                             e('div', { className: 'flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs' },
                                 e('div', { className: 'flex items-center gap-3 text-slate-600' },
                                     e('span', null, `투입인원(인·일): 특급 ${stdUnitCalc.meas.manSpecial} / 고급 ${stdUnitCalc.meas.manSenior} / 중급 ${stdUnitCalc.meas.manMid} / 초급 ${stdUnitCalc.meas.manJunior}`),
@@ -2543,9 +2552,9 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                         e('thead', { className: 'bg-slate-50 sticky top-0 border-b text-[11px] text-slate-500' },
                                             e('tr', null,
                                                 e('th', { className: 'p-2 text-left' }, '항목'),
-                                                e('th', { className: 'p-2 text-center w-24' }, '시료 수(건)'),
-                                                e('th', { className: 'p-2 text-right w-20' }, '중급(인·일)'),
-                                                e('th', { className: 'p-2 text-right w-20' }, '초급(인·일)')
+                                                e('th', { className: 'p-2 text-center w-20' }, '시료 수(건)'),
+                                                e('th', { className: 'p-2 text-right w-20' }, '인건비(원)'),
+                                                e('th', { className: 'p-2 text-right w-24' }, '소계(원)')
                                             )
                                         ),
                                         e('tbody', { className: 'divide-y divide-slate-100' },
@@ -2564,11 +2573,11 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                                                 const v = Math.max(0, Number(ev.target.value) || 0);
                                                                 setStdUnit(p => ({ ...p, meas: { ...p.meas, counts: { ...p.meas.counts, [r.key]: v } } }));
                                                             },
-                                                            className: 'w-20 px-2 py-1 rounded border border-slate-200 text-right font-black bg-white focus:border-indigo-500 outline-none',
+                                                            className: 'w-16 px-2 py-1 rounded border border-slate-200 text-right font-black bg-white focus:border-indigo-500 outline-none',
                                                         })
                                                     ),
-                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-600' }, r.af ? r.af.toFixed(3) : '-'),
-                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-600' }, r.ag ? r.ag.toFixed(3) : '-')
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono text-slate-500' }, r.ah ? fmt(Math.round(r.ah)) : '-'),
+                                                    e('td', { className: 'px-2 py-1.5 text-right font-mono font-bold text-slate-700' }, r.al ? fmt(Math.round(r.al)) : '-')
                                                 )
                                             )
                                         )
@@ -2589,7 +2598,7 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                                 e('th', { className: 'p-2 text-center w-20' }, '시료 수'),
                                                 e('th', { className: 'p-2 text-center w-16' }, '물질수'),
                                                 e('th', { className: 'p-2 text-right w-16' }, '환산'),
-                                                e('th', { className: 'p-2 text-right w-24' }, '별도분석(원)')
+                                                e('th', { className: 'p-2 text-right w-24' }, '소계(원)')
                                             )
                                         ),
                                         e('tbody', { className: 'divide-y divide-slate-100' },
