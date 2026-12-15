@@ -105,21 +105,22 @@ export function calculateStandardUnit(cfg) {
     const c = normalizeStandardUnitConfig(cfg);
     const w = c.wages;
 
-    // ─── 1. 예비조사 계산 (Sheet1 수식 100% 일치) ───
+    // ─── 1. 예비조사 계산 (Sheet1 수식 + 5인 미만 시 5인 기준 적용) ───
     const preIn = c.pre;
     const nonOff = Math.max(0, Number(preIn.nonOfficeWorkers) || 0);
     const off = Math.max(0, Number(preIn.officeWorkers) || 0);
     const totalPreWorkers = nonOff + off;
+    const appliedNonOff = (totalPreWorkers > 0 && nonOff < 5) ? 5 : nonOff;
     const msdsCnt = Math.max(0, Number(preIn.msdsCount) || 0);
     const preSecFactor = preIn.hasSecurity === '유' ? 1.1 : 1;
 
-    // =ROUND(((D12+D13*0.1)/20)^0.5, 2)
-    const preConv = totalPreWorkers > 0 ? excelRound(Math.pow((nonOff + off * 0.1) / 20, 0.5), 2) : 0;
+    // =ROUND(((D12+D13*0.1)/20)^0.5, 2) (비사무직 5인 미만 시 5인 적용)
+    const preConv = totalPreWorkers > 0 ? excelRound(Math.pow((appliedNonOff + off * 0.1) / 20, 0.5), 2) : 0;
 
     // =IF((D15/D12)<=1,1,IF((D15/D12)<=2,1.2,IF((D15/D12)<=3,1.3,1.5)))
     let msdsFactor = 1;
-    if (nonOff > 0) {
-        const ratio = msdsCnt / nonOff;
+    if (appliedNonOff > 0) {
+        const ratio = msdsCnt / appliedNonOff;
         if (ratio <= 1) msdsFactor = 1;
         else if (ratio <= 2) msdsFactor = 1.2;
         else if (ratio <= 3) msdsFactor = 1.3;
@@ -189,7 +190,7 @@ export function calculateStandardUnit(cfg) {
     const measSecFactor = mIn.hasSecurity === '유' ? 1.1 : 1;
     const mOverheadRate = Number(mIn.overheadRate) || 0;
     const mTechRate = Number(mIn.techFeeRate) || 0;
-    const gcmsChemCnt = Math.max(0, Number(mIn.gcmsChemCount) || 0);
+    const gcmsChemCnt = Math.min(15, Math.max(0, Number(mIn.gcmsChemCount) || 0));
 
     const fieldRows = FIELD_COLLECTION_DEFS.map((d) => {
         const n = Math.max(0, Number(mIn.counts[d.key]) || 0);
@@ -309,6 +310,7 @@ export function calculateStandardUnit(cfg) {
         pre: {
             totalWorkers: totalPreWorkers,
             nonOfficeWorkers: nonOff,
+            appliedNonOfficeWorkers: appliedNonOff,
             officeWorkers: off,
             convFactor: preConv,
             secFactor: preSecFactor,
@@ -365,11 +367,14 @@ export function buildStandardUnitSummaryItems(cfg, calc) {
     const items = [];
     let ord = 0;
     if (cfg.includePre) {
+        const nonOffText = calc.pre.nonOfficeWorkers !== calc.pre.appliedNonOfficeWorkers
+            ? `비사무직 ${calc.pre.nonOfficeWorkers}→적용${calc.pre.appliedNonOfficeWorkers}`
+            : `비사무직 ${calc.pre.nonOfficeWorkers}`;
         items.push({
             _id: Date.now() + ord,
             sort_order: ord++,
             work_process: '예비조사(표준품셈)',
-            hazard_name: `전체 ${calc.pre.totalWorkers}인 (비사무직 ${calc.pre.nonOfficeWorkers}, MSDS ${cfg.pre.msdsCount}종)`,
+            hazard_name: `전체 ${calc.pre.totalWorkers}인 (${nonOffText}, MSDS ${cfg.pre.msdsCount}종)`,
             analysis_method: `투입 ${calc.pre.manSpecial}/${calc.pre.manSenior}인·일 (제경비 ${cfg.pre.overheadRate}%, 기술료 ${cfg.pre.techFeeRate}%)`,
             unit_type: '식',
             quantity: 1,
@@ -519,7 +524,7 @@ export async function exportStandardUnitExcel(hdr, cfg, calc) {
 
     const preEnabled = Boolean(cfg.includePre);
     const pIn = cfg.pre;
-    setCellValue(s1Doc, 'D12', preEnabled ? (Number(pIn.nonOfficeWorkers) || 0) : 0, true);
+    setCellValue(s1Doc, 'D12', preEnabled ? calc.pre.appliedNonOfficeWorkers : 0, true);
     setCellValue(s1Doc, 'D13', preEnabled ? (Number(pIn.officeWorkers) || 0) : 0, true);
     setCellValue(s1Doc, 'D14', pIn.hasSecurity || '무', false);
     setCellValue(s1Doc, 'D15', preEnabled ? (Number(pIn.msdsCount) || 0) : 0, true);
@@ -610,7 +615,7 @@ export async function exportStandardUnitExcel(hdr, cfg, calc) {
         const val = measEnabled ? (Number(mIn.counts[d.key]) || 0) : 0;
         setCellValue(s2Doc, `N${d.row}`, val, true);
         if (d.isGcms) {
-            setCellValue(s2Doc, `O${d.row}`, measEnabled ? (Number(mIn.gcmsChemCount) || 0) : 0, true);
+            setCellValue(s2Doc, `O${d.row}`, measEnabled ? Math.min(15, Math.max(0, Number(mIn.gcmsChemCount) || 0)) : 0, true);
         }
         const r = calc.meas.analysisRows[idx];
         setCachedFormulaValue(s2Doc, `Z${d.row}`, measEnabled ? r.z : 0);
@@ -709,6 +714,8 @@ export function openStandardUnitPdfPreview(hdr, cfg, calc, finalTotals) {
     const downloadFileName = `${fileDate}_${hdr.client_name || '미지정'}_${hdr.year}년_${hdr.half_year}_표준품셈_견적서.pdf`;
 
     const { sub, discAmt, vat, total } = finalTotals;
+    const roundLabel = hdr.round_unit === 1 ? '1천원 단위 절삭' : (hdr.round_unit === 2 ? '1만원 단위 절삭' : '');
+    const adjText = discAmt > 0 ? `- ₩ ${fmt(discAmt)}` : (discAmt < 0 ? `+ ₩ ${fmt(Math.abs(discAmt))}` : '-');
     const notesText = hdr.notes || getDefaultNotes('표준품셈', '일반');
 
     const activeFieldRows = calc.meas.fieldRows.filter((r) => r.count > 0);
@@ -717,7 +724,7 @@ export function openStandardUnitPdfPreview(hdr, cfg, calc, finalTotals) {
     const preSectionHtml = cfg.includePre ? `
         <div class="sec-title">1. 예비조사 표준품셈 산출내역 (${calc.config.wages.yearLabel})</div>
         <div class="meta-line">
-            비사무직: <b>${calc.pre.nonOfficeWorkers}명</b> | 사무직: <b>${calc.pre.officeWorkers}명</b> (전체 ${calc.pre.totalWorkers}명) |
+            비사무직: <b>${calc.pre.nonOfficeWorkers}명</b>${calc.pre.nonOfficeWorkers !== calc.pre.appliedNonOfficeWorkers ? ` (5인 미만 기준 → <b>${calc.pre.appliedNonOfficeWorkers}명</b> 적용)` : ''} | 사무직: <b>${calc.pre.officeWorkers}명</b> (전체 ${calc.pre.totalWorkers}명) |
             보안시설물: <b>${cfg.pre.hasSecurity}</b> | MSDS: <b>${cfg.pre.msdsCount}종</b> |
             제경비: <b>${cfg.pre.overheadRate}%</b> | 기술료: <b>${cfg.pre.techFeeRate}%</b>
         </div>
@@ -937,8 +944,13 @@ export function openStandardUnitPdfPreview(hdr, cfg, calc, finalTotals) {
       <table class="bold-border" style="margin-bottom:4mm;">
         <tr>
           <th class="label" style="width:20%;">산출대가 합계</th><td class="r" style="width:30%;font-weight:bold;">₩ ${fmt(sub)}</td>
-          <th class="label" style="width:20%;">${vat > 0 ? '부가세(10%)' : '절삭 / 할인'}</th><td class="r" style="width:30%;">${vat > 0 ? '₩ ' + fmt(vat) : (discAmt > 0 ? '- ₩ ' + fmt(discAmt) : '-')}</td>
+          <th class="label" style="width:20%;">절삭 / 할인</th><td class="r" style="width:30%;">${adjText}${roundLabel ? ` <span style="font-size:8pt;color:#475569;">(${roundLabel})</span>` : ''}</td>
         </tr>
+        ${vat > 0 ? `
+        <tr>
+          <th class="label">공급가액</th><td class="r" style="font-weight:bold;">₩ ${fmt(total - vat)}</td>
+          <th class="label">부가세(10%)</th><td class="r" style="font-weight:bold;">₩ ${fmt(vat)}</td>
+        </tr>` : ''}
         <tr>
           <th class="label" style="background:#e5e7eb;font-size:11pt;height:10mm;">최종견적금액</th>
           <td colspan="3" class="r" style="font-weight:900;font-size:16pt;padding-right:14px;">₩ ${fmt(total)} ${vat > 0 ? '<span style="font-size:9pt;font-weight:normal;">(VAT포함)</span>' : '<span style="font-size:9pt;font-weight:normal;">(부가세 별도)</span>'}</td>

@@ -11,7 +11,7 @@ import {
     buildStandardUnitSummaryItems,
     exportStandardUnitExcel,
     openStandardUnitPdfPreview,
-} from './quotation_standard_unit.js?v=20261215_01';
+} from './quotation_standard_unit.js?v=20261215_02';
 import { Plus, Trash2, Search, Printer, Save, X, Eye, HelpCircle, Download } from 'https://esm.sh/lucide-react@0.263.1';
 
 const e = React.createElement;
@@ -2017,12 +2017,16 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                             // 예비조사 입력
                             stdUnit.includePre && e('div', { className: 'p-3.5 rounded-xl border border-indigo-100 bg-indigo-50/30 space-y-3' },
                                 e('div', { className: 'flex items-center justify-between' },
-                                    e('span', { className: 'text-xs font-black text-indigo-800' }, `예비조사 입력 (전체 ${stdUnitCalc.pre.totalWorkers}인 · 환산계수 ${stdUnitCalc.pre.convFactor})`),
+                                    e('span', { className: 'text-xs font-black text-indigo-800' },
+                                        `예비조사 입력 (전체 ${stdUnitCalc.pre.totalWorkers}인 · 환산계수 ${stdUnitCalc.pre.convFactor})`,
+                                        stdUnitCalc.pre.nonOfficeWorkers !== stdUnitCalc.pre.appliedNonOfficeWorkers &&
+                                        e('span', { className: 'ml-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px]' }, `비사무직 ${stdUnitCalc.pre.appliedNonOfficeWorkers}명 기준 적용`)
+                                    ),
                                     e('span', { className: 'text-sm font-black text-indigo-700' }, `소계 ₩ ${fmt(stdUnitCalc.pre.total)}`)
                                 ),
                                 e('div', { className: 'grid grid-cols-4 gap-2.5 text-xs' },
                                     e('div', null,
-                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5' }, '비사무직(명)'),
+                                        e('label', { className: 'block text-[10px] font-bold text-slate-500 mb-0.5', title: '5인 미만 사업장은 최소 5명 기준 자동 적용' }, '비사무직(5인↓→5명)'),
                                         e('input', {
                                             type: 'number', min: 0, value: stdUnit.pre.nonOfficeWorkers,
                                             onChange: ev => setStdUnit(p => ({ ...p, pre: { ...p.pre, nonOfficeWorkers: Number(ev.target.value) || 0 } })),
@@ -2340,7 +2344,7 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                             e('div', { className: 'space-y-4' },
                                 e('div', { className: 'grid grid-cols-2 gap-4' },
                                     e('div', null,
-                                        e('label', { className: labelCls + ' text-emerald-600 flex items-center gap-1.5' }, '합계금액 (L열)', e('span', { className: 'px-1 py-0.5 bg-emerald-600 text-white text-[8px] rounded' }, '자동')),
+                                        e('label', { className: labelCls + ' text-emerald-600 flex items-center gap-1.5' }, isStandardUnit ? '산출대가 합계' : '합계금액 (L열)', e('span', { className: 'px-1 py-0.5 bg-emerald-600 text-white text-[8px] rounded' }, '자동')),
                                         e('input', {
                                             type: 'text',
                                             value: fmt(sub),
@@ -2610,11 +2614,11 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                                                     e('td', { className: 'px-1 py-1 text-center' },
                                                         r.isGcms
                                                             ? e('input', {
-                                                                type: 'number', min: 0,
+                                                                type: 'number', min: 0, max: 15,
                                                                 value: stdUnit.meas.gcmsChemCount || '',
-                                                                placeholder: '0',
-                                                                title: 'GC/MS 분석 물질 수',
-                                                                onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, gcmsChemCount: Math.max(0, Number(ev.target.value) || 0) } })),
+                                                                placeholder: '0~15',
+                                                                title: 'GC/MS 분석 물질 수 (표준품셈 최대 15개)',
+                                                                onChange: ev => setStdUnit(p => ({ ...p, meas: { ...p.meas, gcmsChemCount: Math.min(15, Math.max(0, Number(ev.target.value) || 0)) } })),
                                                                 className: 'w-14 px-1.5 py-1 rounded border border-indigo-200 text-right font-bold bg-white',
                                                             })
                                                             : e('span', { className: 'text-slate-300' }, '-')
