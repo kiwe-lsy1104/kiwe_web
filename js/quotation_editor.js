@@ -1959,28 +1959,30 @@ export function QuotationEditor({ editId, onSave, onCancel }) {
                     ),
                     // 표준품셈(대가산정) 좌측 입력 카드: 포함범위 + 노임단가 + 예비조사
                     isStandardUnit && stdUnitCalc && e('div', { className: 'bg-white rounded-xl border border-indigo-200 overflow-hidden shadow-sm shrink-0' },
-                        e('div', { className: 'bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex items-center justify-between' },
-                            e('h3', { className: 'text-sm font-black text-indigo-800 flex items-center gap-2' },
-                                e('span', { className: 'w-5 h-5 bg-indigo-600 text-white rounded text-[10px] flex items-center justify-center font-black' }, '2'),
-                                '표준품셈 기준 · 예비조사 & 노임단가',
+                        e('div', { className: 'bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex flex-col gap-2' },
+                            e('h3', { className: 'text-sm font-black text-indigo-800 flex items-center gap-2 whitespace-nowrap' },
+                                e('span', { className: 'w-5 h-5 bg-indigo-600 text-white rounded text-[10px] flex items-center justify-center font-black shrink-0' }, '2'),
+                                '표준품셈 기준 · 예비조사 & 노임단가'
+                            ),
+                            e('div', { className: 'flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-indigo-200/60' },
                                 e('a', {
                                     href: 'manual.html#section-standard-unit', target: '_blank',
-                                    className: 'px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-600 hover:bg-indigo-100',
+                                    className: 'px-2.5 py-0.5 rounded-full bg-white border border-indigo-200 text-[11px] font-bold text-indigo-600 hover:bg-indigo-100 whitespace-nowrap shrink-0',
                                     title: '표준품셈 산정 원리 및 사용설명서 열기',
-                                }, '📖 사용설명서')
-                            ),
-                            e('div', { className: 'flex items-center gap-3 text-xs font-bold' },
-                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900' },
-                                    e('input', { type: 'checkbox', checked: stdUnit.includePre, onChange: ev => setStdUnit(p => ({ ...p, includePre: ev.target.checked })) }),
-                                    '예비조사 포함'
-                                ),
-                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900' },
-                                    e('input', { type: 'checkbox', checked: stdUnit.includeMeas, onChange: ev => setStdUnit(p => ({ ...p, includeMeas: ev.target.checked })) }),
-                                    '측정·분석 포함'
-                                ),
-                                e('label', { className: 'flex items-center gap-1 cursor-pointer text-slate-500', title: '작업환경측정은 부가가치세 면제 대상입니다. 면세 외 과세 용역일 때만 체크하세요.' },
-                                    e('input', { type: 'checkbox', checked: Boolean(stdUnit.includeVat), onChange: ev => setStdUnit(p => ({ ...p, includeVat: ev.target.checked })) }),
-                                    '부가세 10% (과세 시)'
+                                }, '📖 사용설명서'),
+                                e('div', { className: 'flex items-center flex-wrap gap-3 text-xs font-bold' },
+                                    e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900 whitespace-nowrap' },
+                                        e('input', { type: 'checkbox', checked: stdUnit.includePre, onChange: ev => setStdUnit(p => ({ ...p, includePre: ev.target.checked })) }),
+                                        '예비조사 포함'
+                                    ),
+                                    e('label', { className: 'flex items-center gap-1 cursor-pointer text-indigo-900 whitespace-nowrap' },
+                                        e('input', { type: 'checkbox', checked: stdUnit.includeMeas, onChange: ev => setStdUnit(p => ({ ...p, includeMeas: ev.target.checked })) }),
+                                        '측정·분석 포함'
+                                    ),
+                                    e('label', { className: 'flex items-center gap-1 cursor-pointer text-slate-500 whitespace-nowrap', title: '작업환경측정은 부가가치세 면제 대상입니다. 면세 외 과세 용역일 때만 체크하세요.' },
+                                        e('input', { type: 'checkbox', checked: Boolean(stdUnit.includeVat), onChange: ev => setStdUnit(p => ({ ...p, includeVat: ev.target.checked })) }),
+                                        '부가세 10% (과세 시)'
+                                    )
                                 )
                             )
                         ),
