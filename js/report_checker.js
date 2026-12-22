@@ -45,6 +45,33 @@ function hmToMinutes(hhmm) {
     return h * 60 + m;
 }
 
+function extractLocationTokens(text) {
+    const tokens = new Set();
+    const s = String(text || '');
+    const suffixes = s.match(/([가-힣]{2,4})(?:시|군|구)\b/g) || [];
+    suffixes.forEach(tok => tokens.add(tok.replace(/(?:시|군|구)$/, '')));
+    const factories = s.match(/(?:제?\d+공장|본사|지점|연구소|공장|센터)/g) || [];
+    factories.forEach(tok => tokens.add(tok));
+    const majorCities = [
+        '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종',
+        '수원', '성남', '안양', '부천', '안산', '평택', '화성', '용인', '시흥', '김포', '오산', '이천', '파주', '고양', '남양주', '포천', '양주', '광명', '군포', '의왕', '하남', '여주', '동두천',
+        '천안', '공주', '아산', '서산', '당진', '보령', '논산', '계룡', '금산', '부여', '서천', '청양', '홍성', '예산', '태안',
+        '청주', '충주', '제천', '음성', '진천', '괴산', '증평', '단양', '보은', '옥천', '영동',
+        '원주', '춘천', '강릉', '전주', '익산', '군산', '목포', '여수', '순천', '광양', '포항', '구미', '경주', '경산', '김천', '안동', '칠곡', '창원', '김해', '양산', '진주', '거제', '사천', '제주'
+    ];
+    majorCities.forEach(c => {
+        if (s.includes(c)) tokens.add(c);
+    });
+    return Array.from(tokens);
+}
+
+function hasBranchConflict(xmlBizName, dbName) {
+    const aTokens = extractLocationTokens(xmlBizName);
+    const bTokens = extractLocationTokens(dbName);
+    if (aTokens.length === 0 || bTokens.length === 0) return false;
+    return !aTokens.some(t => bTokens.includes(t));
+}
+
 function calculateNextPlanDate(endYmd, cycleCode) {
     const iso = fmtYmd(endYmd);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
@@ -277,39 +304,66 @@ function matchDatabase(parsed, records, companies) {
     const halfLabel = s.wemHt === '1' ? '상반기' : (s.wemHt === '2' ? '하반기' : '');
     const xmlStart = fmtYmd(s.dateFrom);
     const xmlEnd = fmtYmd(s.dateTo);
+    const xmlDigits = onlyDigits(s.inddisNo);
+    const xmlLocTokens = extractLocationTokens(`${s.bizName} ${s.addr1}`);
 
-    // 1) 사업장 매칭: 사업자번호 우선 -> 정규화 사업장명
-    let matchedCompany = companies.find(c => isSameBizReg(s.inddisNo, c.com_reg_no)) || null;
-    if (!matchedCompany && normBiz) {
-        matchedCompany = companies.find(c => normalizeCompanyName(c.com_name) === normBiz) || null;
-    }
-    if (!matchedCompany && normBiz.length >= 2) {
-        matchedCompany = companies.find(c => {
-            const cn = normalizeCompanyName(c.com_name);
-            return cn && (cn.includes(normBiz) || normBiz.includes(cn));
-        }) || null;
-    }
+    // 1) 사업장 매칭: 복수 지점(동일 사업자번호 공유 등) 오매칭 방지를 위해 전체 후보 점수화
+    const companyCandidates = companies
+        .map(c => {
+            let score = 0;
+            const normC = normalizeCompanyName(c.com_name);
+            const cDigits = onlyDigits(c.com_reg_no);
+            const sameReg = isSameBizReg(s.inddisNo, c.com_reg_no);
 
-    // 2) 측정기록 매칭 후보 점수화
+            if (sameReg) {
+                score += (xmlDigits && cDigits && xmlDigits === cDigits) ? 95 : 55;
+            }
+            if (normBiz && normC === normBiz) {
+                score += 160;
+            } else if (normBiz.length >= 2 && normC && (normC.includes(normBiz) || normBiz.includes(normC))) {
+                score += hasBranchConflict(s.bizName, c.com_name) ? -90 : 45;
+            } else if (hasBranchConflict(s.bizName, c.com_name)) {
+                score -= 90;
+            }
+
+            const dbLocTokens = extractLocationTokens(`${c.com_name} ${c.address || ''} ${c.block_address || ''}`);
+            if (xmlLocTokens.length > 0 && dbLocTokens.length > 0) {
+                const overlap = xmlLocTokens.filter(t => dbLocTokens.includes(t));
+                if (overlap.length > 0) score += 60;
+                else if (sameReg || (normBiz && normC && (normC.includes(normBiz) || normBiz.includes(normC)))) score -= 45;
+            }
+
+            if (c.ceo_name && s.ceoName && c.ceo_name.trim() === s.ceoName.trim()) score += 15;
+            return { company: c, score };
+        })
+        .filter(x => x.score >= 45)
+        .sort((a, b) => b.score - a.score);
+
+    let matchedCompany = companyCandidates.length > 0 ? companyCandidates[0].company : null;
+
+    // 2) 측정기록 매칭 후보 점수화 (지점 충돌 시 com_id 가산 제외/감점)
     const candidates = records
         .filter(r => !r.work_type || r.work_type === '측정')
         .map(r => {
             let score = 0;
             const normRec = normalizeCompanyName(r.com_name);
+            const branchConflict = hasBranchConflict(s.bizName, r.com_name);
             const byComId = matchedCompany && r.com_id && r.com_id === matchedCompany.com_id;
             const byExactName = normBiz && normRec === normBiz;
-            const byPartialName = normBiz && normRec && (normRec.includes(normBiz) || normBiz.includes(normRec));
+            const byPartialName = !branchConflict && normBiz && normRec && (normRec.includes(normBiz) || normBiz.includes(normRec));
 
-            if (byComId) score += 60;
-            if (byExactName) score += 50;
-            else if (byPartialName) score += 20;
+            if (byExactName) score += 110;
+            else if (byPartialName) score += 35;
 
-            if (score === 0) return { record: r, score: 0 };
+            if (byComId && !branchConflict) score += 55;
+            if (branchConflict) score -= 120;
+
+            if (score <= 0) return { record: r, score: 0 };
 
             if (String(r.target_year) === String(s.wemYear)) score += 25;
             if (halfLabel && r.half_year === halfLabel) score += 20;
-            if (xmlStart && r.start_date === xmlStart) score += 30;
-            if (xmlEnd && r.end_date === xmlEnd) score += 30;
+            if (xmlStart && r.start_date === xmlStart) score += 35;
+            if (xmlEnd && r.end_date === xmlEnd) score += 35;
 
             return { record: r, score };
         })
@@ -317,6 +371,14 @@ function matchDatabase(parsed, records, companies) {
         .sort((a, b) => b.score - a.score);
 
     const matchedRecord = candidates.length > 0 ? candidates[0].record : null;
+    if (matchedRecord?.com_id) {
+        const recCom = companies.find(c => c.com_id === matchedRecord.com_id);
+        if (recCom && !hasBranchConflict(s.bizName, recCom.com_name)) {
+            if (!matchedCompany || normalizeCompanyName(recCom.com_name) === normBiz) {
+                matchedCompany = recCom;
+            }
+        }
+    }
 
     return {
         matchedCompany,
@@ -386,14 +448,18 @@ function findTextIssues(text, sourceLabel, summary, allCompanies) {
         });
     }
 
-    const openParen = (text.match(/\(/g) || []).length;
-    const closeParen = (text.match(/\)/g) || []).length;
+    // 항목 번호(1), 2), 3-1), 가), 나) 등)의 닫는 괄호는 제외하고 실제 본문 소괄호 짝 검사
+    const parenCheckText = text
+        .replace(/(?:^|[\r\n])\s*(?:\d+(?:[-.]\d+)*|[가-하]|[a-zA-Z])\s*\)/g, '')
+        .replace(/(?<=\s)(?:\d+(?:[-.]\d+)*|[가-하])\)/g, '');
+    const openParen = (parenCheckText.match(/\(/g) || []).length;
+    const closeParen = (parenCheckText.match(/\)/g) || []).length;
     if (openParen !== closeParen) {
         findings.push({
             severity: 'warning',
             category: '오타·문구',
             title: `${sourceLabel} 소괄호 짝 불일치`,
-            detail: `여는 괄호 '(' ${openParen}개, 닫는 괄호 ')' ${closeParen}개로 짝이 맞지 않습니다.`,
+            detail: `문장 내 여는 괄호 '(' ${openParen}개, 닫는 괄호 ')' ${closeParen}개로 짝이 맞지 않습니다. (항목 번호 1)·가) 제외)`,
             xmlVal: `(: ${openParen}, ): ${closeParen}`,
             expectedVal: '동일 개수',
         });
@@ -460,14 +526,124 @@ function findTextIssues(text, sourceLabel, summary, allCompanies) {
 }
 
 // ──────────────────────────────────────────
+// 4-2. 유해인자 약어·동의어 및 상위 분류 매칭 유틸 (HW_WREM04 / HW_WREM19)
+// ──────────────────────────────────────────
+const CHEM_ALIAS_GROUPS = [
+    ['이소프로필알코올', '이소프로필알콜', 'ipa', '2프로판올'],
+    ['디메틸포름아미드', 'nn디메틸포름아미드', 'dmf'],
+    ['메틸에틸케톤', '2부타논', 'mek'],
+    ['메틸이소부틸케톤', 'mibk'],
+    ['테트라히드로푸란', 'thf'],
+    ['디클로로메탄', '염화메틸렌', 'mc'],
+    ['염화수소', '염산'],
+    ['황산', '황산ph20이하'],
+    ['불화수소', '불산'],
+    ['개미산', '포름산'],
+    ['초산', '아세트산'],
+    ['초산에틸', '아세트산에틸', 'ea'],
+    ['초산부틸', '아세트산부틸'],
+    ['n헥산', '노말헥산', '헥산'],
+    ['금속가공유', '오일미스트', '절삭유'],
+    ['수산화나트륨', '가성소다'],
+    ['시안화수소', '청산'],
+    ['혼합유기화합물', '유기화합물', '유기용제'],
+];
+
+function normChemToken(s) {
+    return String(s || '')
+        .replace(/\(Em\)/gi, '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/[\s·\-_,.\[\]/]/g, '')
+        .toLowerCase();
+}
+
+function getChemCategories(chemName, hazardMaster = []) {
+    const raw = String(chemName || '');
+    const norm = normChemToken(raw);
+    const cats = new Set();
+
+    const matchedDb = hazardMaster.find(h => {
+        const cn = normChemToken(h.common_name);
+        const ln = normChemToken(h.legal_name);
+        return (cn && (cn === norm || cn.includes(norm) || norm.includes(cn))) ||
+               (ln && (ln === norm || ln.includes(norm) || norm.includes(ln)));
+    });
+    if (matchedDb) {
+        const hc = normChemToken(matchedDb.hazard_category);
+        const inst = String(matchedDb.instrument_name || '').toUpperCase();
+        if (hc.includes('금속')) cats.add('metal');
+        if (hc.includes('유기')) cats.add('organic');
+        if (hc.includes('산') || hc.includes('알칼리') || hc.includes('알카리') || hc.includes('염기')) cats.add('acid_alkali');
+        if (hc.includes('가스')) cats.add('gas');
+        if (hc.includes('분진') || hc.includes('흄')) cats.add('dust');
+        if (hc.includes('소음') || hc.includes('물리')) cats.add('physical');
+        if (inst.includes('ICP') || inst.includes('AAS')) cats.add('metal');
+        if (inst.includes('GC')) cats.add('organic');
+    }
+
+    if (/(금속|니켈|구리|철|아연|주석|납|크롬|망간|알루미늄|코발트|카드뮴|수은|비소|베릴륨|안티몬|바륨|티타늄|마그네슘|용접흄)/.test(norm)) {
+        if (!norm.includes('금속가공유')) cats.add('metal');
+    }
+    if (/(유기화합물|아세톤|톨루엔|크실렌|자일렌|벤젠|메탄올|에탄올|알코올|알콜|초산|아세테이트|헥산|시클로|부탄올|부톡시|디클로로|트리클로로|퍼클로로|테트라|포름아미드|케톤|스티렌|에틸벤젠|메톡시|에테르|프로판올|이소프로필|솔벤트)/.test(norm)) {
+        cats.add('organic');
+    }
+    if (/(황산|염산|염화수소|질산|인산|불산|불화수소|개미산|포름산|수산화나트륨|수산화칼륨|수산화암모늄|시안화수소|시안화칼륨|시안화나트륨|암모니아|과산화수소|크롬산)/.test(norm)) {
+        cats.add('acid_alkali');
+    }
+    if (/(암모니아|염화수소|불화수소|시안화수소|황화수소|이산화황|일산화탄소|이산화탄소|오존|염소|이산화질소|일산화질소|포스겐|산화에틸렌|가스)/.test(norm)) {
+        cats.add('gas');
+    }
+    if (/(분진|산화규소|석면|유리섬유|면분진|목분진|곡물분진|광물성|미스트)/.test(raw)) {
+        cats.add('dust');
+    }
+    if (/금속가공유/.test(norm)) {
+        cats.add('oilmist');
+    }
+    if (/(소음|진동|고열|조도|자외선|전자파)/.test(norm)) {
+        cats.add('physical');
+    }
+    return cats;
+}
+
+function isChemCoveredByText(chemName, targetText, hazardMaster = [], allowCategoryMatch = false) {
+    if (!chemName || !targetText) return false;
+    const rawNorm = String(targetText).replace(/[\s·\-_,.\[\]/]/g, '').toLowerCase();
+    const chemFull = String(chemName).replace(/[\s·\-_,.\[\]/]/g, '').toLowerCase();
+    const chemBase = normChemToken(chemName);
+
+    if (rawNorm.includes(chemFull) || (chemBase && rawNorm.includes(chemBase))) return true;
+
+    for (const grp of CHEM_ALIAS_GROUPS) {
+        const hitChem = grp.some(a => chemFull.includes(a) || chemBase.includes(a));
+        if (hitChem && grp.some(a => rawNorm.includes(a))) return true;
+    }
+
+    if (!allowCategoryMatch) return false;
+
+    const cats = getChemCategories(chemName, hazardMaster);
+    if (cats.has('metal') && /(금속류|금속화합물|중금속)/.test(rawNorm)) return true;
+    if (cats.has('organic') && /(유기화합물|유기용제|혼합유기화합물|탄화수소류)/.test(rawNorm)) return true;
+    if (cats.has('acid_alkali') && /(산및알칼리|산및알카리|산알칼리|산알카리|산염기|산류|알칼리류|알카리류)/.test(rawNorm)) return true;
+    if (cats.has('gas') && /(가스상물질|가스류|유해가스)/.test(rawNorm)) return true;
+    if (cats.has('dust') && /(분진류|분진)/.test(rawNorm)) return true;
+    if (cats.has('oilmist') && /(오일미스트|금속가공유|절삭유)/.test(rawNorm)) return true;
+    if (cats.has('physical') && /(물리적인자|물리적유해인자)/.test(rawNorm)) return true;
+
+    return false;
+}
+
+// ──────────────────────────────────────────
 // 5. 핵심 통합 감사 엔진 (DB + 내부 + 수치 + 오타)
 // ──────────────────────────────────────────
-function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
+function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies, hazardMaster = []) {
     const findings = [];
     const s = parsed.summary;
     const halfLabel = s.wemHt === '1' ? '상반기' : (s.wemHt === '2' ? '하반기' : s.wemHt);
     const xmlStart = fmtYmd(s.dateFrom);
     const xmlEnd = fmtYmd(s.dateTo);
+    const feeSum = parsed.fees.reduce((acc, f) => acc + (Number(f.amt) || 0), 0);
+    const xmlBaseAmt = Number(s.totAmt) || 0;
+    const xmlTotalAmt = xmlBaseAmt + feeSum;
 
     const addFinding = (severity, category, title, detail, xmlVal = '-', expectedVal = '-') => {
         findings.push({ severity, category, title, detail, xmlVal, expectedVal });
@@ -564,16 +740,18 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
                 xmlInspectorNames.join(', '), dbInspector
             );
         }
-        // 6) 금액 비교 (국고지원 단가/총액 등)
-        const xmlTotAmt = Number(s.totAmt) || 0;
+        // 6) 금액 비교 (XML 기본관리비 WEMCT_TOT_AMT + 분석수수료 HW_WREM27 합계 vs DB 실금액)
         const dbActualAmt = Number(matchedRecord.actual_amt) || 0;
         const dbBillingAmt = Number(matchedRecord.billing_amt) || 0;
-        if (xmlTotAmt > 0 && dbActualAmt > 0 && xmlTotAmt !== dbActualAmt && xmlTotAmt !== dbBillingAmt) {
+        if (xmlTotalAmt > 0 && dbActualAmt > 0 && xmlTotalAmt !== dbActualAmt) {
+            const xmlBreakdown = feeSum > 0
+                ? `${xmlTotalAmt.toLocaleString()}원 (기본 ${xmlBaseAmt.toLocaleString()} + 분석 ${feeSum.toLocaleString()})`
+                : `${xmlBaseAmt.toLocaleString()}원 (기본관리비만 기재, 분석수수료 미포함)`;
             addFinding(
                 'warning', 'DB 대조',
-                '측정금액(WEMCT_TOT_AMT) 차이 확인',
-                'XML 측정총액과 측정기록 관리의 실금액/청구금이 다릅니다. (단가표 기준과 견적 기준 차이인지 확인 필요)',
-                `${xmlTotAmt.toLocaleString()}원`, `실:${dbActualAmt.toLocaleString()} / 청구:${dbBillingAmt.toLocaleString()}원`
+                '측정금액(기본관리비+분석수수료) 차이 확인',
+                'XML은 공단 단가표 기준(기본관리비 WEMCT_TOT_AMT + 분석수수료 HW_WREM27)만 포함되며 할인 적용 실금액/자부담 청구금은 별도 태그가 없습니다. DB 실금액과 단가/할인 차이를 확인하세요.',
+                xmlBreakdown, `실:${dbActualAmt.toLocaleString()} / 청구:${dbBillingAmt.toLocaleString()}원`
             );
         }
         // 7) 차기 측정예정일 비교
@@ -693,6 +871,7 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
         const val = parseFloat(item.valNow);
         const std = parseFloat(item.stdVal);
         const isND = item.valEtc === '1';       // 1: 불검출
+        const isLOD = item.valEtc === '2';      // 2: 검출한계 미만
         const isExcluded = item.wemCo === '0' || item.valEtc === '3'; // 0건 / 제외
 
         if (!isExcluded && !item.workerName) {
@@ -704,7 +883,7 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
             );
         }
 
-        if (!isExcluded && !isND && !isNaN(val) && !isNaN(std) && std > 0) {
+        if (!isExcluded && !isND && !isLOD && !isNaN(val) && !isNaN(std) && std > 0) {
             const isOver = val > std;
             const evl = item.evlResult;
             if (isOver) hasExceededSample = true;
@@ -737,48 +916,54 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
         );
     }
 
-    // HW_WREM38(결과요약) vs 실제 측정치 최대값 대조
+    // HW_WREM38(결과요약) vs 실제 측정치 최대값 대조 (우선순위: 실측정치 > 검출한계미만 > 불검출/0)
     parsed.resultSummaries.forEach(rs => {
         if (!rs.chemName || rs.chemName.includes('혼합유기화합물')) return;
         const matching = allSamples.filter(x => x.chemName === rs.chemName && x.wemCo !== '0' && x.valEtc !== '3');
         if (matching.length === 0) return;
 
-        const allND = matching.every(x => x.valEtc === '1');
-        if (allND) {
-            if (rs.maxVal && rs.maxVal !== '불검출' && parseFloat(rs.maxVal) !== 0) {
+        const detectedNums = matching
+            .filter(x => x.valEtc !== '1' && x.valEtc !== '2' && !isNaN(parseFloat(x.valNow)) && parseFloat(x.valNow) > 0)
+            .map(x => parseFloat(x.valNow));
+        const hasLOD = matching.some(x => x.valEtc === '2');
+        const summaryIsLOD = /검출한계|LOD|LOQ|미만/i.test(rs.maxVal || '');
+        const summaryIsND = rs.maxVal === '불검출' || parseFloat(rs.maxVal) === 0;
+
+        if (detectedNums.length > 0) {
+            const maxMeasured = Math.max(...detectedNums);
+            const maxSummary = parseFloat(rs.maxVal);
+            if (isNaN(maxSummary) || Math.abs(maxMeasured - maxSummary) > 1e-6) {
                 addFinding(
                     'error', '수치·평가',
-                    `요약결과(HW_WREM38) 불검출 표기 불일치 (${rs.chemName})`,
-                    `개별 시료가 모두 불검출인데 요약 최대치(WEM_RESULT_MAX)가 "${rs.maxVal}"로 기재되었습니다.`,
-                    rs.maxVal, '불검출'
+                    `요약 최대치(HW_WREM38) 불일치 (${rs.chemName})`,
+                    `개별 측정결과의 최댓값(${maxMeasured})과 요약(HW_WREM38)의 WEM_RESULT_MAX(${rs.maxVal})가 일치하지 않습니다.`,
+                    rs.maxVal, String(maxMeasured)
                 );
             }
-        } else {
-            const numericVals = matching
-                .filter(x => x.valEtc !== '1' && !isNaN(parseFloat(x.valNow)))
-                .map(x => parseFloat(x.valNow));
-            if (numericVals.length > 0) {
-                const maxMeasured = Math.max(...numericVals);
-                const maxSummary = parseFloat(rs.maxVal);
-                if (isNaN(maxSummary) || Math.abs(maxMeasured - maxSummary) > 1e-6) {
-                    addFinding(
-                        'error', '수치·평가',
-                        `요약 최대치(HW_WREM38) 불일치 (${rs.chemName})`,
-                        `개별 측정결과의 최댓값(${maxMeasured})과 요약(HW_WREM38)의 WEM_RESULT_MAX(${rs.maxVal})가 일치하지 않습니다.`,
-                        rs.maxVal, String(maxMeasured)
-                    );
-                }
+        } else if (hasLOD) {
+            if (!summaryIsLOD) {
+                addFinding(
+                    'error', '수치·평가',
+                    `요약결과(HW_WREM38) 검출한계미만 표기 누락 (${rs.chemName})`,
+                    `개별 시료 중 '검출한계미만(WEM_VALUE_NOW_ETC=2)'이 포함되어 불검출/0보다 높으므로 요약 최대치(WEM_RESULT_MAX)는 '검출한계미만(검출한계미)'이어야 합니다.`,
+                    rs.maxVal || '(공란)', '검출한계미(만)'
+                );
             }
+        } else if (rs.maxVal && !summaryIsND) {
+            addFinding(
+                'error', '수치·평가',
+                `요약결과(HW_WREM38) 불검출 표기 불일치 (${rs.chemName})`,
+                `개별 시료가 모두 불검출인데 요약 최대치(WEM_RESULT_MAX)가 "${rs.maxVal}"로 기재되었습니다.`,
+                rs.maxVal, '불검출'
+            );
         }
     });
 
     // HW_WREM27 수수료 항목 검증
-    let feeSum = 0;
     parsed.fees.forEach(f => {
         const up = Number(f.unitPrice) || 0;
         const qty = Number(f.qty) || 0;
         const amt = Number(f.amt) || 0;
-        feeSum += amt;
         if (up > 0 && qty > 0 && up * qty !== amt) {
             addFinding(
                 'error', '수치·평가',
@@ -789,27 +974,29 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies) {
         }
     });
 
-    // HW_WREM04 유해인자 목록 vs 실제 측정 유해인자 대조
-    const measuredChems = Array.from(new Set(allSamples.map(x => x.chemName).filter(Boolean)));
+    // HW_WREM04 유해인자 목록 vs 실제 측정 유해인자 대조 (상위 분류명·약어·동의어 허용)
+    const measuredChems = Array.from(new Set(
+        allSamples.filter(x => x.wemCo !== '0' && x.valEtc !== '3').map(x => x.chemName).filter(Boolean)
+    ));
     const wrem04Text = parsed.processHazards.map(h => h.hazards).join(' ');
     if (wrem04Text) {
         measuredChems.forEach(chem => {
-            if (!wrem04Text.includes(chem)) {
+            if (!isChemCoveredByText(chem, wrem04Text, hazardMaster, true)) {
                 addFinding(
                     'warning', '수치·평가',
                     `발생유해인자(HW_WREM04) 누락 의심: "${chem}"`,
-                    `측정결과에는 "${chem}"이(가) 있으나 공정별 발생 유해인자(HW_WREM04) 목록에서 확인되지 않습니다.`,
+                    `측정결과에는 "${chem}"이(가) 있으나 공정별 발생 유해인자(HW_WREM04) 목록(직접 기재 또는 상위 분류명 포함)에서 확인되지 않습니다.`,
                     'HW_WREM04 미기재', chem
                 );
             }
         });
     }
 
-    // HW_WREM19(종합의견) 본문 내 유해인자/수치 언급 검증
+    // HW_WREM19(종합의견) 본문 내 유해인자/수치 언급 검증 (약어·동의어 허용)
     const opinionText = parsed.opinions.map(o => o.text).join('\n');
     if (opinionText) {
         measuredChems.forEach(chem => {
-            if (!opinionText.includes(chem)) {
+            if (!isChemCoveredByText(chem, opinionText, hazardMaster, false)) {
                 addFinding(
                     'info', '오타·문구',
                     `종합의견(HW_WREM19) 내 측정인자("${chem}") 미언급`,
@@ -915,7 +1102,7 @@ function exportAuditWord(reports, selectedReport) {
                 <tr><td>근로자수</td><td>${escHtml(s.workerCnt)}명</td><td>${escHtml(r.worker_cnt ?? '-')}명</td><td align="center">${Number(s.workerCnt) === Number(r.worker_cnt) ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
                 <tr><td>지원여부</td><td>${s.support === '1' ? '대상' : '비대상'}</td><td>${escHtml(r.is_funded || '-')}</td><td align="center">${(s.support === '1' ? '대상' : '비대상') === r.is_funded ? '일치' : '<b style="color:#dc2626;">불일치</b>'}</td></tr>
                 <tr><td>측정자</td><td>${escHtml(rep.parsed.inspectors.map(i => i.name).join(', ') || '-')}</td><td>${escHtml(r.inspector || '-')}</td><td align="center">${!r.inspector || rep.parsed.inspectors.some(i => (r.inspector || '').includes(i.name)) ? '일치' : '<b style="color:#d97706;">확인</b>'}</td></tr>
-                <tr><td>금액</td><td>${(Number(s.totAmt) || 0).toLocaleString()}원</td><td>실 ${(Number(r.actual_amt) || 0).toLocaleString()} / 청 ${(Number(r.billing_amt) || 0).toLocaleString()}원</td><td align="center">${Number(s.totAmt) === 0 || Number(s.totAmt) === Number(r.actual_amt) || Number(s.totAmt) === Number(r.billing_amt) ? '일치' : '<b style="color:#d97706;">확인</b>'}</td></tr>
+                <tr><td>금액</td><td>${(() => { const fSum = rep.audit.feeSum || 0; const tot = (Number(s.totAmt) || 0) + fSum; return fSum > 0 ? `총 ${tot.toLocaleString()}원 (기본 ${(Number(s.totAmt) || 0).toLocaleString()} + 분석 ${fSum.toLocaleString()})` : `${tot.toLocaleString()}원`; })()}</td><td>실 ${(Number(r.actual_amt) || 0).toLocaleString()} / 청 ${(Number(r.billing_amt) || 0).toLocaleString()}원</td><td align="center">${(() => { const tot = (Number(s.totAmt) || 0) + (rep.audit.feeSum || 0); return tot === 0 || Number(r.actual_amt) === 0 || tot === Number(r.actual_amt) ? '일치' : '<b style="color:#d97706;">확인</b>'; })()}</td></tr>
             </table>
         ` : '<p style="color:#dc2626;font-weight:bold;">※ 측정기록관리(DB)와 자동 매칭된 기록이 없습니다.</p>';
 
@@ -1000,6 +1187,7 @@ function ReportCheckerApp() {
     const [user, setUser] = useState(null);
     const [records, setRecords] = useState([]);
     const [companies, setCompanies] = useState([]);
+    const [hazards, setHazards] = useState([]);
     const [dbLoading, setDbLoading] = useState(true);
     const [dbError, setDbError] = useState('');
 
@@ -1030,17 +1218,20 @@ function ReportCheckerApp() {
         setDbLoading(true);
         setDbError('');
         try {
-            const [resRec, resCom] = await Promise.all([
+            const [resRec, resCom, resHaz] = await Promise.all([
                 supabase.from('kiwe_records').select('*').order('end_date', { ascending: false }),
                 supabase.from('kiwe_companies').select('*'),
+                supabase.from('kiwe_hazard').select('common_name,legal_name,hazard_category,instrument_name'),
             ]);
             if (resRec.error) throw resRec.error;
             if (resCom.error) throw resCom.error;
 
             const recList = resRec.data || [];
             const comList = resCom.data || [];
+            const hazList = (!resHaz.error && resHaz.data) ? resHaz.data : [];
             setRecords(recList);
             setCompanies(comList);
+            setHazards(hazList);
 
             // 이미 업로드된 보고서가 있으면 새 DB 기준으로 재검수
             setReports(prev => prev.map(rep => {
@@ -1048,7 +1239,7 @@ function ReportCheckerApp() {
                 const useRecord = rep.manualRecordId
                     ? (recList.find(r => r.id === rep.manualRecordId) || m.matchedRecord)
                     : m.matchedRecord;
-                const audit = runAuditChecks(rep.parsed, useRecord, m.matchedCompany, comList);
+                const audit = runAuditChecks(rep.parsed, useRecord, m.matchedCompany, comList, hazList);
                 return { ...rep, ...m, matchedRecord: useRecord, audit };
             }));
         } catch (err) {
@@ -1072,7 +1263,7 @@ function ReportCheckerApp() {
                 const text = await file.text();
                 const parsed = parseReportXml(text, file.name);
                 const m = matchDatabase(parsed, records, companies);
-                const audit = runAuditChecks(parsed, m.matchedRecord, m.matchedCompany, companies);
+                const audit = runAuditChecks(parsed, m.matchedRecord, m.matchedCompany, companies, hazards);
                 loaded.push({
                     id: `${file.name}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     parsed,
@@ -1100,7 +1291,7 @@ function ReportCheckerApp() {
             const pickedCompany = picked && picked.com_id
                 ? (companies.find(c => c.com_id === picked.com_id) || rep.matchedCompany)
                 : rep.matchedCompany;
-            const audit = runAuditChecks(rep.parsed, picked, pickedCompany, companies);
+            const audit = runAuditChecks(rep.parsed, picked, pickedCompany, companies, hazards);
             return { ...rep, manualRecordId: recId, matchedRecord: picked, matchedCompany: pickedCompany, audit };
         }));
     }
@@ -1345,7 +1536,14 @@ function ReportCheckerApp() {
                                             { label: '근로자수', xml: `${s.workerCnt}명`, db: `${r.worker_cnt ?? '-'}명`, ok: Number(s.workerCnt) === Number(r.worker_cnt) },
                                             { label: '지원여부', xml: s.support === '1' ? '대상' : '비대상', db: r.is_funded || '-', ok: (s.support === '1' ? '대상' : '비대상') === r.is_funded },
                                             { label: '측정자', xml: selectedReport.parsed.inspectors.map(i => i.name).join(', ') || '-', db: r.inspector || '-', ok: !r.inspector || selectedReport.parsed.inspectors.some(i => (r.inspector || '').includes(i.name)) },
-                                            { label: '금액', xml: `${(Number(s.totAmt) || 0).toLocaleString()}원`, db: `실:${(Number(r.actual_amt) || 0).toLocaleString()} / 청:${(Number(r.billing_amt) || 0).toLocaleString()}`, ok: Number(s.totAmt) === 0 || Number(s.totAmt) === Number(r.actual_amt) || Number(s.totAmt) === Number(r.billing_amt) },
+                                            {
+                                                label: '금액',
+                                                xml: selectedReport.audit.feeSum > 0
+                                                    ? `총 ${((Number(s.totAmt) || 0) + selectedReport.audit.feeSum).toLocaleString()}원 (기본 ${(Number(s.totAmt) || 0).toLocaleString()} + 분석 ${selectedReport.audit.feeSum.toLocaleString()})`
+                                                    : `${(Number(s.totAmt) || 0).toLocaleString()}원`,
+                                                db: `실:${(Number(r.actual_amt) || 0).toLocaleString()} / 청:${(Number(r.billing_amt) || 0).toLocaleString()}`,
+                                                ok: ((Number(s.totAmt) || 0) + (selectedReport.audit.feeSum || 0)) === 0 || Number(r.actual_amt) === 0 || ((Number(s.totAmt) || 0) + (selectedReport.audit.feeSum || 0)) === Number(r.actual_amt)
+                                            },
                                         ];
                                         return rows.map((row, i) => e('tr', { key: i, className: row.ok ? '' : 'bg-red-50/50' },
                                             e('td', { className: 'px-3 py-2 font-bold text-slate-600' }, row.label),
@@ -1448,8 +1646,9 @@ function ReportCheckerApp() {
                                     [...selectedReport.parsed.noises, ...selectedReport.parsed.chemicals].map((item, idx) => {
                                         const isExcluded = item.wemCo === '0' || item.valEtc === '3';
                                         const isND = item.valEtc === '1';
-                                        const valStr = isExcluded ? '측정제외' : (isND ? '불검출' : item.valNow);
-                                        const isOver = !isExcluded && !isND && !isNaN(parseFloat(item.valNow)) && !isNaN(parseFloat(item.stdVal)) && parseFloat(item.valNow) > parseFloat(item.stdVal);
+                                        const isLOD = item.valEtc === '2';
+                                        const valStr = isExcluded ? '측정제외' : (isND ? '불검출' : (isLOD ? '검출한계미만' : item.valNow));
+                                        const isOver = !isExcluded && !isND && !isLOD && !isNaN(parseFloat(item.valNow)) && !isNaN(parseFloat(item.stdVal)) && parseFloat(item.valNow) > parseFloat(item.stdVal);
                                         return e('tr', { key: idx, className: isOver ? 'bg-red-50/60' : '' },
                                             e('td', { className: 'px-3 py-2 font-semibold text-slate-700' }, `${item.procName} (${item.unitName})`),
                                             e('td', { className: 'px-3 py-2 font-bold text-slate-800' }, item.chemName),
