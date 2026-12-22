@@ -229,8 +229,14 @@ function initDropzone() {
         zone.classList.remove('drag-over');
         const file = e.dataTransfer.files[0];
         if (!file) return;
-        if (!/\.(xlsx|xls)$/i.test(file.name)) {
-            showError('xlsx 또는 xls 파일만 업로드할 수 있습니다.');
+        if (/\.xlsx$/i.test(file.name)) {
+            const msg = 'MES에서 F11로 엑셀변환한 xls파일을 올리세요.';
+            alert(msg);
+            showError(msg);
+            return;
+        }
+        if (!/\.xls$/i.test(file.name)) {
+            showError('MES에서 F11로 엑셀변환한 xls 파일만 업로드할 수 있습니다.');
             return;
         }
         processFile(file);
@@ -238,22 +244,23 @@ function initDropzone() {
 }
 
 // ──────────────────────────────────────────
-// 6. 파일명 파싱: 사업장명_연도_반기.xlsx
+// 6. 파일명 파싱: 사업장명.xls (기존 사업장명_연도_반기.xls 형식도 호환)
 // ──────────────────────────────────────────
 function parseFileName(fileName) {
-    const base = fileName.replace(/\.(xlsx|xls)$/i, '');
-    const parts = base.split('_');
-    let companyName = '', year = '', halfYear = '';
+    const base = fileName.replace(/\.(xlsx|xls)$/i, '').trim();
+    let companyName = base, year = '', halfYear = '';
 
-    if (parts.length >= 3) {
-        halfYear = parts[parts.length - 1];
-        year = parts[parts.length - 2];
-        companyName = parts.slice(0, parts.length - 2).join('_');
-    } else if (parts.length === 2) {
-        companyName = parts[0];
-        year = parts[1];
+    const fullMatch = base.match(/^(.*?)_(\d{4})년?_(상반기|하반기)$/);
+    if (fullMatch) {
+        companyName = fullMatch[1].trim();
+        year = fullMatch[2];
+        halfYear = fullMatch[3];
     } else {
-        companyName = base;
+        const yearMatch = base.match(/^(.*?)_(\d{4})년?$/);
+        if (yearMatch) {
+            companyName = yearMatch[1].trim();
+            year = yearMatch[2];
+        }
     }
     return { companyName, year, halfYear, measureDate: '' };
 }
@@ -265,6 +272,14 @@ function parseFileName(fileName) {
 //    3차: FileReader binary → type:'binary' 재시도
 // ──────────────────────────────────────────
 function processFile(file) {
+    if (/\.xlsx$/i.test(file.name)) {
+        const msg = 'MES에서 F11로 엑셀변환한 xls파일을 올리세요.';
+        hideResult();
+        alert(msg);
+        showError(msg);
+        return;
+    }
+
     setStatus('loading', `📂 "${file.name}" 읽는 중...`);
     hideResult();
 
@@ -333,7 +348,7 @@ function processFile(file) {
         if (!wb) {
             const errMsg = lastErr ? lastErr.message : '알 수 없는 오류';
             console.error('[MES Converter v2.5] 모든 파싱 시도 실패:', lastErr);
-            showError(`파싱 오류: ${errMsg}\n\n(.xls 파일의 경우 Excel에서 열고 .xlsx로 저장 후 재시도해 보세요.)`);
+            showError(`파싱 오류: ${errMsg}\n\n(MES에서 F11로 엑셀변환한 .xls 파일인지 확인해주세요.)`);
             return;
         }
 
@@ -348,6 +363,18 @@ function processFile(file) {
             const { rows, measureDate } = parseWorksheet(ws);
             MES.parsedRows = rows;
             MES.meta.measureDate = measureDate || '';
+
+            // A열 측정일자(YYYY-MM-DD)에서 연도/반기 자동 추출
+            const dateMatch = MES.meta.measureDate.match(/^(\d{4})-(\d{2})-\d{2}$/);
+            if (dateMatch) {
+                if (!MES.meta.year) MES.meta.year = dateMatch[1];
+                if (!MES.meta.halfYear) {
+                    const month = parseInt(dateMatch[2], 10);
+                    if (month >= 1 && month <= 12) {
+                        MES.meta.halfYear = month <= 6 ? '상반기' : '하반기';
+                    }
+                }
+            }
 
             if (MES.parsedRows.length === 0) {
                 showError('유효한 측정 데이터를 찾을 수 없습니다. 파일 양식을 확인해주세요.');
@@ -423,43 +450,56 @@ function parseWorksheet(ws) {
 
         const hazardClean = hazardRaw.trim();
         const isNoise = /소음/i.test(hazardClean);
+        const statusText = getCellStr(row, COL.status).replace(/\s+/g, '');
+        const isCountAdjusted = statusText.includes('횟수조정');
 
         const rawProc = getCellStr(row, COL.proc);
         const rawWorker = getCellStr(row, COL.workerName);
         const location = getCellStr(row, COL.location) || lastLocation;
         const proc = rawProc || lastProc;
-        const workerName = rawWorker || lastWorker;
 
+        let workerKey = '';
+        let workerName = '';
         let sampleId = '';
-        if (isNoise) {
-            sampleId = ''; // 소음은 항상 빈칸
+
+        if (isCountAdjusted) {
+            workerName = '횟수조정';
+            workerKey = '횟수조정';
+            sampleId = '횟수조정';
+            lastSampleId = '';
         } else {
-            const rawSid = getCellStr(row, COL.sampleId);
-            if (rawSid) {
-                sampleId = rawSid;
-                lastSampleId = rawSid;
+            workerKey = rawWorker || lastWorker;
+            if (isNoise) {
+                sampleId = ''; // 소음은 항상 빈칸
             } else {
-                // 새로운 공정이나 근로자가 시작되었는데 rawSid가 비어있다면, 이전 대상의 sampleId를 물려받지 않도록 리셋
-                if ((rawProc && lastProc && rawProc !== lastProc) || (rawWorker && lastWorker && rawWorker !== lastWorker)) {
-                    lastSampleId = '';
+                const rawSid = getCellStr(row, COL.sampleId);
+                if (rawSid) {
+                    sampleId = rawSid;
+                    lastSampleId = rawSid;
+                } else {
+                    // 새로운 공정이나 근로자가 시작되었는데 rawSid가 비어있다면, 이전 대상의 sampleId를 물려받지 않도록 리셋
+                    if ((rawProc && lastProc && rawProc !== lastProc) || (rawWorker && lastWorker && rawWorker !== lastWorker)) {
+                        lastSampleId = '';
+                    }
+                    sampleId = lastSampleId;
                 }
-                sampleId = lastSampleId;
             }
         }
 
         lastLocation = location || lastLocation;
         lastProc = proc || lastProc;
-        lastWorker = workerName || lastWorker;
+        lastWorker = isCountAdjusted ? '' : (workerKey || lastWorker);
 
         rows.push({
             _rowIdx: r,
             proc: proc || '(공정미지정)',
             hazard: hazardClean,
-            workerName: '', // 원본 파일에 데이터가 있더라도 수기 작성을 위해 빈칸 처리
-            _workerKey: workerName || '', // 동일 근로자 그룹핑(workerSpan) 식별용 키
+            workerName: workerName, // 일반 행은 수기 작성을 위해 빈칸, 횟수조정은 '횟수조정' 표시
+            _workerKey: workerKey || '', // 동일 근로자 그룹핑(workerSpan) 식별용 키
             location: location || '—',
             sampleId: sampleId,
             isNoise: isNoise,
+            isCountAdjusted: isCountAdjusted,
         });
     }
 
@@ -469,7 +509,7 @@ function parseWorksheet(ws) {
 function detectColumns(grid, headerRowIdx) {
     const headerRow = grid[headerRowIdx] || [];
     const colMap = {
-        measureDate: -1, proc: -1, hazard: -1, location: -1, workerName: -1,
+        measureDate: -1, proc: -1, hazard: -1, status: -1, location: -1, workerName: -1,
         deviceNo: -1, calNo: -1, sampleId: -1,
     };
 
@@ -478,6 +518,7 @@ function detectColumns(grid, headerRowIdx) {
         if (/^측정일자|^측정일/.test(text) && colMap.measureDate === -1) colMap.measureDate = c;
         else if (/단위작업장소|단위작업공정|^공정명/.test(text) && colMap.proc === -1) colMap.proc = c;
         else if (/^유해인자|^측정인자/.test(text) && colMap.hazard === -1) colMap.hazard = c;
+        else if (/^상태$/.test(text) && colMap.status === -1) colMap.status = c;
         else if (/^측정위치/.test(text) && colMap.location === -1) colMap.location = c;
         else if (/^근로자명|^작업자명|^성명|^근로자$|^작업자$/.test(text) && colMap.workerName === -1) colMap.workerName = c;
         else if (/^시료번호|^sampleid/i.test(text) && colMap.sampleId === -1) colMap.sampleId = c;
@@ -487,6 +528,9 @@ function detectColumns(grid, headerRowIdx) {
 
     if (colMap.hazard === -1) {
         colMap.hazard = (headerRow[5] && headerRow[5].includes('유해인자')) ? 5 : 6;
+    }
+    if (colMap.status === -1 && colMap.hazard === 5) {
+        colMap.status = 6; // G열 fallback
     }
     if (colMap.proc === -1) {
         colMap.proc = (colMap.hazard === 5) ? 3 : 5;
@@ -630,9 +674,15 @@ function paginateRows(rows, maxRows) {
         // worker span
         let wStart = 0;
         while (wStart < pageRows.length) {
-            const wKey = `${pageRows[wStart]._workerKey || pageRows[wStart].workerName || ''}__${pageRows[wStart].location}`;
+            const rW = pageRows[wStart];
+            const wKey = `${rW.proc}__${rW._workerKey || rW.workerName || ''}__${rW.location}__${rW.isCountAdjusted ? '1' : '0'}`;
             let wEnd = wStart + 1;
-            while (wEnd < pageRows.length && `${pageRows[wEnd]._workerKey || pageRows[wEnd].workerName || ''}__${pageRows[wEnd].location}` === wKey) wEnd++;
+            while (wEnd < pageRows.length) {
+                const nW = pageRows[wEnd];
+                const nKey = `${nW.proc}__${nW._workerKey || nW.workerName || ''}__${nW.location}__${nW.isCountAdjusted ? '1' : '0'}`;
+                if (nKey !== wKey) break;
+                wEnd++;
+            }
             pageRows[wStart].workerSpan = wEnd - wStart;
             wStart = wEnd;
         }
@@ -644,18 +694,19 @@ function paginateRows(rows, maxRows) {
             const sid = (rStart.sampleId || '').trim();
             const rKey = rStart._workerKey || rStart.workerName || '';
 
-            // 소음이거나 시료번호가 없는 경우 병합하지 않음 (단독 1행)
-            if (rStart.isNoise || !sid) {
+            // 일반 소음이거나 시료번호가 없는 경우 병합하지 않음 (단독 1행, 단 횟수조정은 병합)
+            if ((!rStart.isCountAdjusted && rStart.isNoise) || !sid) {
                 pageRows[sStart].sampleSpan = 1;
                 sStart++;
                 continue;
             }
 
-            // 동일 공정, 동일 근로자, 동일 위치, 동일 시료번호인 연속 행들을 묶음
+            // 동일 공정, 동일 근로자, 동일 위치, 동일 시료번호, 동일 횟수조정 여부인 연속 행들을 묶음
             let sEnd = sStart + 1;
             while (
                 sEnd < pageRows.length &&
-                !pageRows[sEnd].isNoise &&
+                (pageRows[sEnd].isCountAdjusted || !pageRows[sEnd].isNoise) &&
+                Boolean(pageRows[sEnd].isCountAdjusted) === Boolean(rStart.isCountAdjusted) &&
                 pageRows[sEnd].proc === rStart.proc &&
                 (pageRows[sEnd]._workerKey || pageRows[sEnd].workerName || '') === rKey &&
                 pageRows[sEnd].location === rStart.location &&
@@ -733,6 +784,9 @@ function renderAllPages(rows, meta) {
                 if (def.isGroupSpan === 'worker') {
                     if (row.workerSpan === 0) return ''; // 이전 행에 병합됨
                     if (colId === 'workerName') {
+                        if (row.isCountAdjusted) {
+                            return `<td class="mes-td-center mes-td-worker mes-td-adjusted" rowspan="${row.workerSpan}">${esc(row.workerName)}</td>`;
+                        }
                         return `<td class="mes-td-center mes-td-empty mes-td-worker" rowspan="${row.workerSpan}"></td>`;
                     } else if (colId === 'location') {
                         return `<td class="mes-td-center mes-td-loc" rowspan="${row.workerSpan}">${esc(row.location)}</td>`;
@@ -744,6 +798,9 @@ function renderAllPages(rows, meta) {
                     if (!row.sampleSpan || row.sampleSpan === 0) return ''; // 이전 행에 병합됨
                     const spanAttr = (row.sampleSpan > 1) ? ` rowspan="${row.sampleSpan}"` : '';
                     if (colId === 'sampleId') {
+                        if (row.isCountAdjusted) {
+                            return `<td class="mes-td-center mes-td-sid mes-td-adjusted"${spanAttr}>${esc(row.sampleId)}</td>`;
+                        }
                         if (row.isNoise || !row.sampleId) {
                             return `<td class="mes-td-center mes-td-empty"${spanAttr}></td>`;
                         }
@@ -1057,7 +1114,8 @@ function exportToExcel() {
                 wEnd < totalRows.length &&
                 totalRows[wEnd].proc === cur.proc &&
                 (totalRows[wEnd]._workerKey || totalRows[wEnd].workerName || '') === curKey &&
-                totalRows[wEnd].location === cur.location
+                totalRows[wEnd].location === cur.location &&
+                Boolean(totalRows[wEnd].isCountAdjusted) === Boolean(cur.isCountAdjusted)
             ) {
                 wEnd++;
             }
@@ -1072,7 +1130,7 @@ function exportToExcel() {
             const sid = (rStart.sampleId || '').trim();
             const rKey = rStart._workerKey || rStart.workerName || '';
 
-            if (rStart.isNoise || !sid) {
+            if ((!rStart.isCountAdjusted && rStart.isNoise) || !sid) {
                 totalRows[sStart].sampleSpan = 1;
                 sStart++;
                 continue;
@@ -1081,7 +1139,8 @@ function exportToExcel() {
             let sEnd = sStart + 1;
             while (
                 sEnd < totalRows.length &&
-                !totalRows[sEnd].isNoise &&
+                (totalRows[sEnd].isCountAdjusted || !totalRows[sEnd].isNoise) &&
+                Boolean(totalRows[sEnd].isCountAdjusted) === Boolean(rStart.isCountAdjusted) &&
                 totalRows[sEnd].proc === rStart.proc &&
                 (totalRows[sEnd]._workerKey || totalRows[sEnd].workerName || '') === rKey &&
                 totalRows[sEnd].location === rStart.location &&
@@ -1145,7 +1204,10 @@ function exportToExcel() {
                         });
                     }
                     if (colId === 'workerName') {
-                        return ''; // 근로자명은 항상 빈칸
+                        if (row.workerSpan > 0 && row.isCountAdjusted) {
+                            return row.workerName || '횟수조정';
+                        }
+                        return ''; // 일반 근로자명은 항상 빈칸
                     }
                     if (row.workerSpan > 0) {
                         return row.location || '';
@@ -1163,6 +1225,7 @@ function exportToExcel() {
                     }
                     if (colId === 'sampleId') {
                         if (row.sampleSpan > 0) {
+                            if (row.isCountAdjusted) return row.sampleId || '횟수조정';
                             return row.isNoise ? '' : (row.sampleId || '');
                         }
                         return '';

@@ -757,6 +757,13 @@
             color: #15803d;
         }
 
+        .mes-td-adjusted {
+            font-weight: 700;
+            color: #b45309;
+            background: #fffbeb !important;
+            font-size: 7.5pt;
+        }
+
         .mes-td-empty {
             background: #fafafa !important;
             min-height: 24px;
@@ -947,19 +954,19 @@
             </h1>
             <p class="mc-panel-desc">
                 파일명: <code
-                    style="background:#f1f5f9;padding:1px 6px;border-radius:4px;font-size:11px;">사업장명_연도_반기.xlsx</code>
-                형식의 엑셀을 아래에 드래그하거나 클릭하여 선택하세요.
-                서버에 저장하지 않고 즉시 MES 변환 양식으로 렌더링합니다.
+                    style="background:#f1f5f9;padding:1px 6px;border-radius:4px;font-size:11px;">사업장명.xls</code>
+                형식의 <strong>MES F11 엑셀변환(.xls)</strong> 파일을 드래그하거나 선택하세요.
+                연도·반기는 엑셀 A열 측정일자(예: 20261203 → 2026년 하반기)에서 자동 추출됩니다.
             </p>
 
             <!-- 드롭존 -->
             <div id="mes-dropzone">
                 <div class="mc-dz-icon">📥</div>
                 <div class="mc-dz-text">여기에 엑셀 파일을 드래그하거나 클릭하여 선택</div>
-                <div class="mc-dz-hint">xlsx / xls 파일 지원</div>
-                <span class="mc-dz-format">사업장명_연도_반기.xlsx</span>
+                <div class="mc-dz-hint">MES F11로 엑셀변환한 xls 파일 지원 (.xlsx 불가)</div>
+                <span class="mc-dz-format">사업장명.xls</span>
             </div>
-            <input type="file" id="mes-file-input" accept=".xlsx,.xls">
+            <input type="file" id="mes-file-input" accept=".xls,.xlsx">
 
             <!-- 상태 메시지 -->
             <div id="mes-status" class="mes-status"></div>
@@ -981,8 +988,8 @@
                 <div class="mc-guide-card">
                     <div class="mc-guide-step">1</div>
                     <div>
-                        <div class="mc-guide-text">파일명 규칙 확인</div>
-                        <div class="mc-guide-sub">사업장명_연도_반기.xlsx / .xls</div>
+                        <div class="mc-guide-text">파일명만 사업장명으로</div>
+                        <div class="mc-guide-sub">사업장명.xls (연도·반기 자동 추출)</div>
                     </div>
                 </div>
                 <div class="mc-guide-card">
@@ -1060,7 +1067,7 @@
     </main>
 
     <!-- ═══════════ 독립 JS 모듈 ═══════════ -->
-    <script src="js/mes_converter.js?v=20261125_02"></script>
+    <script src="js/mes_converter.js?v=20261222_02"></script>
 
 </body>
 
