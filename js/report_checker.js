@@ -446,12 +446,13 @@ function findTextIssues(text, sourceLabel, summary, allCompanies) {
             xmlVal: '..',
             expectedVal: '.',
         });
+        highlights.push({ term: '..', reason: '마침표 중복(..)', severity: 'warning' });
     }
 
-    // 항목 번호(1), 2), 3-1), 가), 나) 등)의 닫는 괄호는 제외하고 실제 본문 소괄호 짝 검사
+    // 항목 번호(1), 2), 3-1), 가)~하), a)~z) 등)의 닫는 괄호는 제외하고 실제 본문 소괄호 짝 검사
     const parenCheckText = text
-        .replace(/(?:^|[\r\n])\s*(?:\d+(?:[-.]\d+)*|[가-하]|[a-zA-Z])\s*\)/g, '')
-        .replace(/(?<=\s)(?:\d+(?:[-.]\d+)*|[가-하])\)/g, '');
+        .replace(/(?:^|[\r\n])\s*(?:\d+(?:[-.]\d+)*|[가나다라마바사아자차카타파하]|[a-zA-Z])\s*\)/g, '')
+        .replace(/(?<=\s)\d+(?:[-.]\d+)*\)(?=\s)/g, '');
     const openParen = (parenCheckText.match(/\(/g) || []).length;
     const closeParen = (parenCheckText.match(/\)/g) || []).length;
     if (openParen !== closeParen) {
@@ -491,6 +492,7 @@ function findTextIssues(text, sourceLabel, summary, allCompanies) {
                     xmlVal: ym,
                     expectedVal: `${curYear}년 확인`,
                 });
+                highlights.push({ term: ym, reason: `이전 연도 표기 확인 (법령·고시 또는 복붙 여부 점검)`, severity: 'info' });
             }
         });
     }
@@ -632,6 +634,99 @@ function isChemCoveredByText(chemName, targetText, hazardMaster = [], allowCateg
     return false;
 }
 
+function getUnitLabel(item, resultSummaries = []) {
+    if (item.chemName === '소음') return 'dB(A)';
+    const code = String(item.stdUnit || '').trim();
+    if (code === '1') return 'ppm';
+    if (code === '2') return '㎎/㎥';
+    const rs = resultSummaries.find(r => r.chemName === item.chemName && r.unit);
+    if (rs?.unit) return rs.unit;
+    if (code && !/^\d+$/.test(code)) return code;
+    return '';
+}
+
+function calcSampleExposureInfo(item) {
+    const isExcluded = item.wemCo === '0' || item.valEtc === '3';
+    const isND = item.valEtc === '1';
+    const isLOD = item.valEtc === '2';
+    const val = parseFloat(item.valNow);
+    const std = parseFloat(item.stdVal);
+    if (isExcluded || isND || isLOD || isNaN(val) || isNaN(std) || std <= 0) {
+        return { isExcluded, isND, isLOD, isNoise: false, isHeat: false, isOver: false, isActionLevel: false, pct: null, badgeLabel: isExcluded ? '제외' : '적정' };
+    }
+    const isNoise = item.chemName === '소음';
+    const isHeat = /고열|WBGT/i.test(item.chemName || '');
+    const isOver = val > std || item.evlResult === '2' || item.evlResult === '3';
+    // 소음: 85dB(A) 이상 기준 (참고용 5dB 교환율 %도 함께 계산), 고열: 초과 여부만, 그 외 물질: 노출기준 대비 30% 이상
+    const pct = isNoise
+        ? Math.pow(10, (val - std) / 16.61) * 100
+        : (val / std) * 100;
+    const isActionLevel = !isOver && (isNoise ? val >= 85 : (isHeat ? false : pct >= 30));
+    const badgeLabel = isOver
+        ? '초과'
+        : (isActionLevel ? (isNoise ? '85dB↑ 주의' : '30%↑ 주의') : '적정');
+    return { isExcluded, isND, isLOD, isNoise, isHeat, isOver, isActionLevel, pct, badgeLabel };
+}
+
+function buildActionLevelSuggestedComment(entry) {
+    const procDisplay = entry.unitName && !entry.procName.includes(entry.unitName)
+        ? `${entry.procName}(${entry.unitName})`
+        : entry.procName;
+    const unitSuffix = entry.unitLabel ? ` ${entry.unitLabel}` : '';
+    const pctStr = entry.pct.toFixed(1);
+
+    if (entry.isOver) {
+        return `- [${procDisplay}] 공정의 ${entry.chemName} 금회 측정치는 최고 ${entry.valStr}${unitSuffix}(노출기준 ${entry.stdStr}${unitSuffix} 대비 ${entry.isNoise ? '소음 노출량 ' : ''}${pctStr}%)로 노출기준을 초과하였습니다. 발생원 밀폐·격리·국소배기장치 성능 개선 등 공학적 개선대책 수립과 적정 보호구 착용, 6개월 이내 재측정 및 특수건강진단 등 사후관리를 실시하시기 바랍니다.`;
+    }
+    if (entry.isNoise) {
+        return `- [${procDisplay}] 공정의 금회 소음 측정치는 ${entry.valStr} dB(A)(보정노출기준 ${entry.stdStr} dB(A))로 노출기준 미만이나 85 dB(A) 이상(청력보존프로그램 관리 대상 수준)으로 평가되었습니다. 설비 가동률·작업량 변동 시 노출기준을 초과할 우려가 있으므로 주기적인 설비 방음 점검과 청력보호구(귀마개 등) 착용 관리를 지속하시기 바랍니다.`;
+    }
+    return `- [${procDisplay}] 공정에서 측정된 ${entry.chemName}의 금회 측정치는 ${entry.valStr}${unitSuffix}로 노출기준(${entry.stdStr}${unitSuffix}) 대비 ${pctStr}%(30% 이상, Action Level) 수준으로 평가되었습니다. 작업량 증가·환기효율 저하 시 노출기준을 초과할 수 있으므로 국소배기장치 가동 점검, 작업방법 개선 및 적정 호흡보호구 착용 등 예방적 관리를 지속하시기 바랍니다.`;
+}
+
+function isProcessMentionedWithRule(opinionText, entry, hazardMaster) {
+    if (!opinionText) return false;
+    const { procName, unitName, chemName, isOver, isNoise } = entry;
+    const kwRegex = isOver
+        ? /초과/
+        : (isNoise
+            ? /(?:85\s*dB|청력보존|30\s*%|50\s*%|action\s*level|조치\s*수준|예비\s*평가|주의\s*수준|관리\s*수준)/i
+            : /(?:\d+(?:\.\d+)?\s*%|노출기준\s*대비|action\s*level|조치\s*수준|예비\s*평가)/i);
+
+    const procTokens = Array.from(new Set(
+        [procName, unitName]
+            .flatMap(s => String(s || '').split(/[()/,·\s]+/))
+            .map(s => s.trim())
+            .filter(s => s.length >= 2)
+    ));
+
+    const matchesProcContext = [];
+    procTokens.forEach(tok => {
+        let pos = 0;
+        while ((pos = opinionText.indexOf(tok, pos)) !== -1) {
+            const win = opinionText.slice(Math.max(0, pos - 60), Math.min(opinionText.length, pos + 450));
+            matchesProcContext.push(win);
+            pos += tok.length;
+        }
+    });
+
+    if (matchesProcContext.some(win => {
+        if (!kwRegex.test(win)) return false;
+        if (chemName === '소음') return win.includes('소음') || win.includes('dB');
+        return isChemCoveredByText(chemName, win, hazardMaster, true);
+    })) {
+        return true;
+    }
+
+    const lines = opinionText.split(/\r?\n/);
+    return lines.some((line, i) => {
+        const chunk = `${line} ${lines[i + 1] || ''}`;
+        const hasProc = procTokens.some(t => chunk.includes(t));
+        const hasChem = chemName === '소음' ? (chunk.includes('소음') || chunk.includes('dB')) : isChemCoveredByText(chemName, chunk, hazardMaster, true);
+        return hasProc && hasChem && kwRegex.test(chunk);
+    });
+}
+
 // ──────────────────────────────────────────
 // 5. 핵심 통합 감사 엔진 (DB + 내부 + 수치 + 오타)
 // ──────────────────────────────────────────
@@ -645,8 +740,8 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies, haz
     const xmlBaseAmt = Number(s.totAmt) || 0;
     const xmlTotalAmt = xmlBaseAmt + feeSum;
 
-    const addFinding = (severity, category, title, detail, xmlVal = '-', expectedVal = '-') => {
-        findings.push({ severity, category, title, detail, xmlVal, expectedVal });
+    const addFinding = (severity, category, title, detail, xmlVal = '-', expectedVal = '-', extra = {}) => {
+        findings.push({ severity, category, title, detail, xmlVal, expectedVal, ...extra });
     };
 
     // ── [A] DB(측정기록관리 & 사업장) 대조 ──────────────────────────
@@ -1007,6 +1102,72 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies, haz
         });
     }
 
+    // [C-2] 초과 / 소음 85dB(A)↑ / 고열 초과 / 기타물질 30%↑ 공정·물질 점검 + 추천 멘트 생성
+    const groupedActionMap = new Map();
+    allSamples.forEach(item => {
+        const exp = calcSampleExposureInfo(item);
+        if (!exp.isOver && !exp.isActionLevel) return;
+        const unitLabel = getUnitLabel(item, parsed.resultSummaries);
+        const key = `${item.procName}__${item.unitName}__${item.chemName}`;
+        const prev = groupedActionMap.get(key);
+        const curRankVal = exp.isNoise ? parseFloat(item.valNow) : exp.pct;
+        const prevRankVal = prev ? (prev.isNoise ? prev.valNow : prev.pct) : -Infinity;
+        if (!prev || curRankVal > prevRankVal) {
+            groupedActionMap.set(key, {
+                procName: item.procName || '(공정미상)',
+                unitName: item.unitName || '',
+                chemName: item.chemName || '',
+                workerName: item.workerName || '',
+                valNow: parseFloat(item.valNow),
+                stdVal: parseFloat(item.stdVal),
+                valStr: item.valNow,
+                stdStr: item.stdVal,
+                unitLabel,
+                pct: exp.pct,
+                isNoise: exp.isNoise,
+                isHeat: exp.isHeat,
+                isOver: exp.isOver,
+                isActionLevel: exp.isActionLevel,
+                badgeLabel: exp.badgeLabel,
+            });
+        }
+    });
+
+    const actionLevelItems = Array.from(groupedActionMap.values())
+        .sort((a, b) => (Number(b.isOver) - Number(a.isOver)) || (b.pct - a.pct))
+        .map(entry => {
+            const mentioned = isProcessMentionedWithRule(opinionText, entry, hazardMaster);
+            const suggestedComment = buildActionLevelSuggestedComment(entry);
+            return { ...entry, mentionedInOpinion: mentioned, suggestedComment };
+        });
+
+    actionLevelItems.forEach(entry => {
+        if (!entry.mentionedInOpinion) {
+            const procLabel = entry.unitName && !entry.procName.includes(entry.unitName)
+                ? `${entry.procName}(${entry.unitName})`
+                : entry.procName;
+            const unitTxt = entry.unitLabel ? ` ${entry.unitLabel}` : '';
+            const titleText = entry.isOver
+                ? `종합의견(HW_WREM19) 초과 평가 누락 (${procLabel} - ${entry.chemName})`
+                : (entry.isNoise
+                    ? `소음 85dB(A) 이상 종합의견 평가 누락 (${procLabel})`
+                    : `노출기준 30% 이상(%) 종합의견 평가 누락 (${procLabel} - ${entry.chemName})`);
+            const detailText = entry.isOver
+                ? `${procLabel}의 "${entry.chemName}" 금회 측정치(${entry.valStr}${unitTxt})가 노출기준(${entry.stdStr}${unitTxt})을 초과했으나 종합의견(HW_WREM19)에 초과 평가가 확인되지 않았습니다.`
+                : (entry.isNoise
+                    ? `${procLabel}의 금회 소음 측정치(${entry.valStr} dB(A))가 85 dB(A) 이상이나 종합의견(HW_WREM19)에 해당 공정 85dB 이상 관리 언급이 확인되지 않았습니다.`
+                    : `${procLabel}의 "${entry.chemName}" 금회 측정치(${entry.valStr}${unitTxt})가 노출기준(${entry.stdStr}${unitTxt}) 대비 ${entry.pct.toFixed(1)}%(30% 이상)이나 종합의견(HW_WREM19)에 노출기준 대비 % 평가가 확인되지 않았습니다.`);
+            addFinding(
+                'warning', '수치·평가',
+                titleText,
+                detailText,
+                entry.isNoise ? `${entry.valStr} dB(A)` : `${entry.valStr}${unitTxt} (${entry.pct.toFixed(1)}%)`,
+                entry.isOver ? '초과 평가 기재' : (entry.isNoise ? '85dB(A) 이상 평가 기재' : '노출기준 대비 % 기재'),
+                { suggestedComment: entry.suggestedComment }
+            );
+        }
+    });
+
     // ── [D] 서술형 텍스트 오타 · 복붙 검증 ──────────────────────────
     const textHighlights = { preliminary: [], opinions: [] };
     if (prelimText) {
@@ -1036,32 +1197,77 @@ function runAuditChecks(parsed, matchedRecord, matchedCompany, allCompanies, haz
         info: findings.filter(f => f.severity === 'info').length,
     };
 
-    return { findings, counts, textHighlights, feeSum };
+    return { findings, counts, textHighlights, feeSum, actionLevelItems };
 }
 
 // ──────────────────────────────────────────
-// 6. 본문 하이라이트 렌더러
+// 6. 본문 하이라이트 렌더러 (줄 번호 + 클릭 점프용 ID)
 // ──────────────────────────────────────────
-function renderHighlightedText(text, highlights) {
-    if (!text) return e('span', { className: 'text-slate-400 italic' }, '(내용 없음)');
-    if (!highlights || highlights.length === 0) return text;
-
-    const terms = Array.from(new Set(highlights.map(h => h.term)))
-        .filter(Boolean)
-        .sort((a, b) => b.length - a.length);
-    if (terms.length === 0) return text;
-
+function getHighlightOccurrences(text, highlights) {
+    if (!text || !highlights || highlights.length === 0) return [];
+    const lines = text.split(/\r?\n/);
+    const terms = Array.from(new Set(highlights.map(h => h.term))).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (terms.length === 0) return [];
     const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const regex = new RegExp(`(${escaped.join('|')})`, 'g');
-    const parts = text.split(regex);
 
-    return parts.map((part, idx) => {
-        const matched = highlights.find(h => h.term === part);
-        if (!matched) return part;
-        const cls = matched.severity === 'error'
-            ? 'bg-red-200 text-red-900 px-1 rounded font-bold underline decoration-red-500'
-            : 'bg-amber-200 text-amber-900 px-1 rounded font-bold underline decoration-amber-500';
-        return e('mark', { key: idx, className: cls, title: matched.reason }, part);
+    const occ = [];
+    lines.forEach((line, idx) => {
+        let m;
+        regex.lastIndex = 0;
+        while ((m = regex.exec(line)) !== null) {
+            const info = highlights.find(h => h.term === m[0]);
+            if (info) {
+                occ.push({
+                    lineNo: idx + 1,
+                    term: m[0],
+                    reason: info.reason,
+                    severity: info.severity,
+                    snippet: line.trim().slice(0, 70),
+                });
+            }
+        }
+    });
+    return occ;
+}
+
+function renderHighlightedText(text, highlights, prefixId = 'hl') {
+    if (!text) return e('span', { className: 'text-slate-400 italic' }, '(내용 없음)');
+    const lines = text.split(/\r?\n/);
+    const terms = Array.from(new Set((highlights || []).map(h => h.term)))
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+    const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = escaped.length > 0 ? new RegExp(`(${escaped.join('|')})`, 'g') : null;
+
+    return lines.map((line, lIdx) => {
+        const lineNo = lIdx + 1;
+        let lineContent = line;
+        let hasHit = false;
+        if (regex) {
+            const parts = line.split(regex);
+            lineContent = parts.map((part, pIdx) => {
+                const matched = highlights.find(h => h.term === part);
+                if (!matched) return part;
+                hasHit = true;
+                const cls = matched.severity === 'error'
+                    ? 'bg-red-200 text-red-950 px-1 rounded font-bold underline decoration-red-600 ring-1 ring-red-400'
+                    : (matched.severity === 'warning'
+                        ? 'bg-yellow-300 text-amber-950 px-1 rounded font-bold underline decoration-amber-600 ring-1 ring-amber-500'
+                        : 'bg-yellow-200 text-slate-900 px-1 rounded font-bold border-b-2 border-blue-500 ring-1 ring-amber-300');
+                return e('mark', { key: pIdx, className: cls, title: matched.reason }, part);
+            });
+        }
+        return e('div', {
+            key: lIdx,
+            id: `${prefixId}-L${lineNo}`,
+            className: `flex items-start px-2 py-0.5 rounded transition-colors ${hasHit ? 'bg-amber-50/70' : ''}`
+        },
+            e('span', {
+                className: `select-none w-9 flex-shrink-0 text-right pr-2.5 text-[10px] font-mono leading-relaxed ${hasHit ? 'text-amber-700 font-black' : 'text-slate-300'}`
+            }, lineNo),
+            e('span', { className: 'flex-1 whitespace-pre-wrap break-words' }, lineContent || ' ')
+        );
     });
 }
 
@@ -1620,6 +1826,20 @@ function ReportCheckerApp() {
                                                     e('span', { className: 'text-slate-600' }, 'XML: ', e('strong', { className: 'text-slate-900' }, f.xmlVal)),
                                                     e('span', { className: 'text-slate-300' }, '|'),
                                                     e('span', { className: 'text-slate-600' }, '기준/DB: ', e('strong', { className: 'text-teal-700' }, f.expectedVal))
+                                                ),
+                                                f.suggestedComment && e('div', { className: 'mt-2.5 bg-indigo-50/80 border border-indigo-200 rounded-lg p-2.5 text-xs' },
+                                                    e('div', { className: 'flex items-center justify-between gap-2 mb-1' },
+                                                        e('span', { className: 'font-black text-indigo-800 text-[11px]' }, '💡 종합의견(HW_WREM19) 제안 멘트'),
+                                                        e('button', {
+                                                            type: 'button',
+                                                            onClick: () => {
+                                                                navigator.clipboard?.writeText(f.suggestedComment);
+                                                                alert('추천 멘트가 클립보드에 복사되었습니다.');
+                                                            },
+                                                            className: 'no-print px-2 py-0.5 bg-white border border-indigo-300 text-indigo-700 rounded text-[10px] font-bold hover:bg-indigo-100'
+                                                        }, '📋 멘트 복사')
+                                                    ),
+                                                    e('p', { className: 'text-slate-700 leading-relaxed whitespace-pre-wrap font-medium' }, f.suggestedComment)
                                                 )
                                             )
                                         )
@@ -1628,7 +1848,57 @@ function ReportCheckerApp() {
                         ),
 
                         // 탭 2: 측정결과 확인
-                        activeSubTab === 'samples' && e('div', { className: 'p-5 overflow-x-auto' },
+                        activeSubTab === 'samples' && e('div', { className: 'p-5 space-y-4 overflow-x-auto' },
+                            selectedReport.audit.actionLevelItems && selectedReport.audit.actionLevelItems.length > 0 && e('div', { className: 'rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5' },
+                                e('div', { className: 'flex items-center justify-between flex-wrap gap-2' },
+                                    e('div', { className: 'text-xs font-black text-amber-900 flex items-center gap-1.5' },
+                                        e(AlertTriangle, { size: 15, className: 'text-amber-600' }),
+                                        `주의·관리 필요 공정 (${selectedReport.audit.actionLevelItems.length}건 · 소음 85dB↑ / 고열 초과 / 기타 30%↑)`
+                                    ),
+                                    e('button', {
+                                        type: 'button',
+                                        onClick: () => {
+                                            const allTxt = selectedReport.audit.actionLevelItems
+                                                .map(it => it.suggestedComment)
+                                                .join('\n');
+                                            navigator.clipboard?.writeText(allTxt);
+                                            alert('전체 추천 멘트가 클립보드에 복사되었습니다.');
+                                        },
+                                        className: 'no-print px-2.5 py-1 bg-white border border-amber-300 text-amber-800 rounded-lg text-[11px] font-bold hover:bg-amber-100'
+                                    }, '📋 전체 추천 멘트 복사')
+                                ),
+                                e('div', { className: 'space-y-2' },
+                                    selectedReport.audit.actionLevelItems.map((it, aIdx) =>
+                                        e('div', { key: aIdx, className: 'bg-white rounded-lg border border-amber-200/80 p-3 text-xs space-y-1.5' },
+                                            e('div', { className: 'flex items-center justify-between flex-wrap gap-2' },
+                                                e('div', { className: 'flex items-center gap-2 flex-wrap' },
+                                                    e('span', { className: `px-2 py-0.5 rounded-full text-[10px] font-black ${it.isOver ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}` },
+                                                        it.isOver
+                                                            ? `초과 (${it.isNoise ? `${it.valStr} dB` : `${it.pct.toFixed(1)}%`})`
+                                                            : (it.isNoise ? `85dB↑ 주의 (${it.valStr} dB)` : `30%↑ 주의 (${it.pct.toFixed(1)}%)`)
+                                                    ),
+                                                    e('span', { className: 'font-black text-slate-800' }, `${it.procName}${it.unitName && !it.procName.includes(it.unitName) ? `(${it.unitName})` : ''} · ${it.chemName}`),
+                                                    e('span', { className: 'font-mono text-[11px] text-slate-500' }, `${it.valStr}${it.unitLabel ? ' ' + it.unitLabel : ''} / 기준 ${it.stdStr}${it.unitLabel ? ' ' + it.unitLabel : ''}`)
+                                                ),
+                                                e('div', { className: 'flex items-center gap-2' },
+                                                    e('span', { className: `px-2 py-0.5 rounded text-[10px] font-bold ${it.mentionedInOpinion ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}` },
+                                                        it.mentionedInOpinion ? '✓ 종합의견 기재 확인' : '⚠ 종합의견 미기재 의심'
+                                                    ),
+                                                    e('button', {
+                                                        type: 'button',
+                                                        onClick: () => {
+                                                            navigator.clipboard?.writeText(it.suggestedComment);
+                                                            alert('추천 멘트가 복사되었습니다.');
+                                                        },
+                                                        className: 'no-print px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-bold'
+                                                    }, '복사')
+                                                )
+                                            ),
+                                            e('div', { className: 'text-[11px] text-slate-600 bg-slate-50 rounded p-2 leading-relaxed border border-slate-100' }, it.suggestedComment)
+                                        )
+                                    )
+                                )
+                            ),
                             e('table', { className: 'w-full text-xs text-left border-collapse' },
                                 e('thead', { className: 'bg-slate-50 text-slate-500 font-bold border-b border-slate-200' },
                                     e('tr', null,
@@ -1639,28 +1909,32 @@ function ReportCheckerApp() {
                                         e('th', { className: 'px-3 py-2 text-center' }, '측정시간'),
                                         e('th', { className: 'px-3 py-2 text-right' }, '금회 측정치'),
                                         e('th', { className: 'px-3 py-2 text-right' }, '노출기준'),
+                                        e('th', { className: 'px-3 py-2 text-right' }, '기준대비(%)'),
                                         e('th', { className: 'px-3 py-2 text-center' }, '평가')
                                     )
                                 ),
                                 e('tbody', { className: 'divide-y divide-slate-100' },
                                     [...selectedReport.parsed.noises, ...selectedReport.parsed.chemicals].map((item, idx) => {
-                                        const isExcluded = item.wemCo === '0' || item.valEtc === '3';
-                                        const isND = item.valEtc === '1';
-                                        const isLOD = item.valEtc === '2';
-                                        const valStr = isExcluded ? '측정제외' : (isND ? '불검출' : (isLOD ? '검출한계미만' : item.valNow));
-                                        const isOver = !isExcluded && !isND && !isLOD && !isNaN(parseFloat(item.valNow)) && !isNaN(parseFloat(item.stdVal)) && parseFloat(item.valNow) > parseFloat(item.stdVal);
-                                        return e('tr', { key: idx, className: isOver ? 'bg-red-50/60' : '' },
+                                        const exp = calcSampleExposureInfo(item);
+                                        const valStr = exp.isExcluded ? '측정제외' : (exp.isND ? '불검출' : (exp.isLOD ? '검출한계미만' : item.valNow));
+                                        const pctStr = exp.pct != null ? (exp.isNoise ? (exp.isOver ? '초과' : (exp.isActionLevel ? '85dB↑' : `${exp.pct.toFixed(0)}%`)) : `${exp.pct.toFixed(1)}%`) : '-';
+                                        return e('tr', { key: idx, className: exp.isOver ? 'bg-red-50/60' : (exp.isActionLevel ? 'bg-amber-50/60' : '') },
                                             e('td', { className: 'px-3 py-2 font-semibold text-slate-700' }, `${item.procName} (${item.unitName})`),
                                             e('td', { className: 'px-3 py-2 font-bold text-slate-800' }, item.chemName),
                                             e('td', { className: 'px-3 py-2 text-center font-mono text-slate-500' }, item.loc || '-'),
-                                            e('td', { className: `px-3 py-2 text-center font-bold ${!item.workerName && !isExcluded ? 'text-amber-600' : 'text-slate-700'}` }, item.workerName || (isExcluded ? '-' : '(공란)')),
+                                            e('td', { className: `px-3 py-2 text-center font-bold ${!item.workerName && !exp.isExcluded ? 'text-amber-600' : 'text-slate-700'}` }, item.workerName || (exp.isExcluded ? '-' : '(공란)')),
                                             e('td', { className: 'px-3 py-2 text-center font-mono text-slate-600' }, `${fmtHm(item.timeFrom)}~${fmtHm(item.timeTo)}`),
-                                            e('td', { className: `px-3 py-2 text-right font-mono font-bold ${isOver ? 'text-red-600' : 'text-slate-800'}` }, valStr),
+                                            e('td', { className: `px-3 py-2 text-right font-mono font-bold ${exp.isOver ? 'text-red-600' : (exp.isActionLevel ? 'text-amber-700' : 'text-slate-800')}` }, valStr),
                                             e('td', { className: 'px-3 py-2 text-right font-mono text-slate-500' }, item.stdVal || '-'),
+                                            e('td', { className: `px-3 py-2 text-right font-mono font-bold ${exp.isOver ? 'text-red-600' : (exp.isActionLevel ? 'text-amber-700' : 'text-slate-400')}`, title: exp.isNoise ? `5dB 교환율 기준 노출량 ${exp.pct != null ? exp.pct.toFixed(1) : '-'}%` : '노출기준 대비 백분율(%)' }, pctStr),
                                             e('td', { className: 'px-3 py-2 text-center' },
-                                                isOver
-                                                    ? e('span', { className: 'px-2 py-0.5 rounded-full text-[10px] font-black bg-red-100 text-red-700' }, '초과')
-                                                    : e('span', { className: 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600' }, isExcluded ? '제외' : '적정')
+                                                e('span', {
+                                                    className: `px-2 py-0.5 rounded-full text-[10px] ${exp.isOver
+                                                        ? 'font-black bg-red-100 text-red-700'
+                                                        : (exp.isActionLevel
+                                                            ? 'font-black bg-amber-100 text-amber-800'
+                                                            : 'font-bold bg-slate-100 text-slate-600')}`
+                                                }, exp.badgeLabel)
                                             )
                                         );
                                     })
@@ -1670,30 +1944,70 @@ function ReportCheckerApp() {
 
                         // 탭 3: 본문 원문 및 오타 하이라이트
                         activeSubTab === 'texts' && e('div', { className: 'p-5 space-y-5' },
-                            e('div', null,
-                                e('h4', { className: 'text-xs font-black text-slate-700 mb-2 flex items-center gap-1.5' },
-                                    e(Edit3, { size: 15, className: 'text-teal-600' }),
-                                    '예비조사 및 특이사항 (HW_WREM03)'
-                                ),
-                                e('pre', { className: 'p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-80 overflow-y-auto print-scroll-visible' },
-                                    renderHighlightedText(
+                            (() => {
+                                const jumpToLine = (elId) => {
+                                    const target = document.getElementById(elId);
+                                    if (!target) return;
+                                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                    target.classList.add('ring-2', 'ring-amber-400');
+                                    setTimeout(() => target.classList.remove('ring-2', 'ring-amber-400'), 1800);
+                                };
+                                const renderTextPanel = (title, iconEl, rawText, highlights, prefixId, maxHeightCls) => {
+                                    const occ = getHighlightOccurrences(rawText, highlights);
+                                    return e('div', null,
+                                        e('div', { className: 'flex items-center justify-between flex-wrap gap-2 mb-2' },
+                                            e('h4', { className: 'text-xs font-black text-slate-700 flex items-center gap-1.5' },
+                                                iconEl,
+                                                title,
+                                                occ.length > 0
+                                                    ? e('span', { className: 'ml-1 px-2 py-0.5 rounded-full bg-yellow-100 text-amber-800 border border-amber-300 text-[10px] font-black' }, `표시 ${occ.length}곳`)
+                                                    : e('span', { className: 'ml-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold' }, '특이 문구 없음')
+                                            ),
+                                            occ.length > 0 && e('span', { className: 'text-[10px] text-slate-500 font-medium' }, '배지를 클릭하면 해당 줄로 바로 이동합니다')
+                                        ),
+                                        occ.length > 0 && e('div', { className: 'no-print mb-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto' },
+                                            occ.map((o, idx) => {
+                                                const btnCls = o.severity === 'error'
+                                                    ? 'bg-red-100 text-red-800 border-red-300 hover:bg-red-200'
+                                                    : (o.severity === 'warning'
+                                                        ? 'bg-yellow-200 text-amber-950 border-amber-400 hover:bg-yellow-300'
+                                                        : 'bg-yellow-100 text-slate-800 border-blue-300 hover:bg-yellow-200');
+                                                return e('button', {
+                                                    key: idx,
+                                                    type: 'button',
+                                                    onClick: () => jumpToLine(`${prefixId}-L${o.lineNo}`),
+                                                    title: `${o.reason} | ${o.snippet}`,
+                                                    className: `px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors flex items-center gap-1 ${btnCls}`
+                                                },
+                                                    e('span', { className: 'font-mono text-[10px] opacity-75' }, `L${o.lineNo}`),
+                                                    e('span', null, `"${o.term}"`)
+                                                );
+                                            })
+                                        ),
+                                        e('div', { className: `p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed font-sans ${maxHeightCls} overflow-y-auto print-scroll-visible` },
+                                            renderHighlightedText(rawText, highlights, prefixId)
+                                        )
+                                    );
+                                };
+                                return e(React.Fragment, null,
+                                    renderTextPanel(
+                                        '예비조사 및 특이사항 (HW_WREM03)',
+                                        e(Edit3, { size: 15, className: 'text-teal-600' }),
                                         selectedReport.parsed.preliminary.map(p => p.text).join('\n'),
-                                        selectedReport.audit.textHighlights.preliminary
-                                    )
-                                )
-                            ),
-                            e('div', null,
-                                e('h4', { className: 'text-xs font-black text-slate-700 mb-2 flex items-center gap-1.5' },
-                                    e(FileText, { size: 15, className: 'text-indigo-600' }),
-                                    '측정결과의 평가 및 대책 (HW_WREM19)'
-                                ),
-                                e('pre', { className: 'p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-96 overflow-y-auto' },
-                                    renderHighlightedText(
+                                        selectedReport.audit.textHighlights.preliminary,
+                                        'wrem03',
+                                        'max-h-80'
+                                    ),
+                                    renderTextPanel(
+                                        '측정결과의 평가 및 대책 (HW_WREM19)',
+                                        e(FileText, { size: 15, className: 'text-indigo-600' }),
                                         selectedReport.parsed.opinions.map(o => o.text).join('\n'),
-                                        selectedReport.audit.textHighlights.opinions
+                                        selectedReport.audit.textHighlights.opinions,
+                                        'wrem19',
+                                        'max-h-96'
                                     )
-                                )
-                            )
+                                );
+                            })()
                         )
                     )
                 )
